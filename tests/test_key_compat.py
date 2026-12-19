@@ -17,9 +17,12 @@ from __future__ import annotations
 import importlib.util
 import math
 import os
+import sqlite3
+from pathlib import Path
 
 import pytest
 
+import db
 import hybrid
 
 
@@ -125,6 +128,13 @@ def _coherence_candidates():
         yield os.path.normpath(os.path.join(here, "mixer-ng", "src", "coherence.py"))
 
 
+def _read_only_connect(db_path):
+    """Open a library for reading only. mode=ro never creates the file and refuses
+    every write, the same way the engine opens it (src/engine.py _readonly_uri)."""
+    uri = Path(os.path.abspath(db_path)).as_uri() + "?mode=ro"
+    return sqlite3.connect(uri, uri=True, timeout=30)
+
+
 def _load_coherence_module():
     """Load mixer-ng/src/coherence.py by file path (not by adding its dir to
     sys.path) so its `import db` / `from features import ...` statements
@@ -137,7 +147,16 @@ def _load_coherence_module():
             continue
         spec = importlib.util.spec_from_file_location("coherence_under_test", coherence_path)
         mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        # coherence.py opens the real library through db.connect, which is open-or-create
+        # and applies any pending schema change. A test run must never write to the
+        # library (ISSUES.md row 107: a suite run once added a column to it), so the
+        # harness gets a read-only connection for the length of its load.
+        real_connect = db.connect
+        db.connect = _read_only_connect
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            db.connect = real_connect
         return mod
     raise RuntimeError(
         "coherence.py not found. Set ATTUNE_COHERENCE_PATH to it. Looked in: "
@@ -154,6 +173,13 @@ def coherence_mod():
             f"state -- mixer-ng/data/mixer.db and clap.db -- at module load): "
             f"{type(e).__name__}: {e}"
         )
+
+
+def test_the_harness_cannot_write_to_the_library(coherence_mod):
+    """The library the harness loads is the real one. Its connection must refuse a
+    write, so running the suite can never change it (ISSUES.md row 107)."""
+    with pytest.raises(sqlite3.OperationalError):
+        coherence_mod._conn.execute("CREATE TABLE written_by_a_test (x)")
 
 
 @pytest.mark.parametrize("minor_tonic,major_tonic", MAJOR_MINOR_RELATIVE_PAIRS)
