@@ -73,8 +73,9 @@ Start menu.
 analysed library. That's an overnight scan you paid for once, and throwing it away because
 you installed a newer version would be rude. Reinstall and it's all still there.
 
-Delete `%APPDATA%\Attune` by hand if you want no trace. Your music files are never touched by
-any of this.
+Delete `%APPDATA%\Attune` by hand if you want no trace. Uninstalling never touches your music files.
+
+While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. If you sync or back up your music, those files will show as changed.
 
 If you used the portable zip, delete the folder. The same `%APPDATA%\Attune` note applies.
 

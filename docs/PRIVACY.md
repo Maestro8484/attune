@@ -23,23 +23,19 @@ an error message it is testing for, not on a call.
 
 ## The four outbound calls in the app
 
-**1. Your own Plex server.** `src/export.py:301-331` and `src/export.py:757-790`. The
-address is whatever you typed into Preferences, under Plex, in the **Server address** field.
-Nothing is sent there until you press **Test connection**, **Plex playlist** in the SEND TO
-bar, **Create Plex playlist** under More..., or one of the mirror buttons. Your Plex key goes in the request header, because that's how Plex
-authenticates; it goes nowhere else.
+**1. Your own Plex server.** In `src/export.py`, the `PlexExporter` class and `probe_plex`. The address is whatever you typed into Preferences, under Plex, in the **Server address** field, and nothing goes there until you've set one up. Once you have, Attune asks that server for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up in Attune), and it talks to it again whenever you press **Test connection**, send or mirror a playlist, open or change a playlist under **On Plex**, or set a star rating with **Also send ratings to Plex** ticked. Your Plex key goes in the request header, because that's how Plex authenticates; it goes nowhere else.
 
-**2. A MusicIP Mixer on this machine.** `src/musicip_engine.py:45`, default
+**2. A MusicIP Mixer on this machine.** `_get` in `src/musicip_engine.py`, default
 `http://localhost:10002`. Only reached if you actually have that old program running. It's
 the loopback address, meaning this computer talking to itself; nothing reaches the network.
 
-**3 and 4. Two probes asking whether that MusicIP is running.** `web/app.py:2079-2081` and
-`desktop/app_desktop.py:206-220`. Same loopback address, a quarter-second connect timeout,
+**3 and 4. Two probes asking whether that MusicIP is running.** `main` in `web/app.py` and
+`_musicip_alive` in `desktop/app_desktop.py`. Same loopback address, a quarter-second connect timeout,
 and a `GET /api/version` if something answers. If nothing answers, Attune uses its own engine
 and says no more about it.
 
-That's the whole list. `requests` appears once as an import in `desktop/app_desktop.py:47`
-and is marked `noqa: F401`, because it's there to make the packaging tool include the library,
+That's the whole list. `requests` appears once as an import near the top of
+`desktop/app_desktop.py` and is marked `noqa: F401`, because it's there to make the packaging tool include the library,
 not to make a call.
 
 ## Two things that open your browser
@@ -48,12 +44,12 @@ Attune doesn't fetch either page. It hands the address to your normal browser an
 browser goes. Both routes refuse any caller that isn't this machine.
 
 **Show me where, on Plex's site**, beside the Key field, opens Plex's own page explaining how
-to find your key. `web/app.py:1300-1320`. The address is fixed in the source and cannot be
+to find your key (`help_plex_key` in `web/app.py`). The address is fixed in the source and cannot be
 supplied by anything else. Once your browser is on plex.tv, Plex's own privacy policy applies
 to that visit, the same as if you had typed the address yourself.
 
 **See it in Plex**, after a folder mirror, opens the playlist on your own Plex server.
-`web/plexsyncjob.py:449-477`. The address is built from the server you configured, and the
+That is `ps_open` in `web/plexsyncjob.py`. The address is built from the server you configured, and the
 route refuses anything that is not a link to it.
 
 ## Your Plex key
@@ -89,12 +85,12 @@ from the audio. No audio is kept. The numbers aren't reversible into sound.
 ## One more, from source only
 
 If you install from a source checkout, `tools/fetch_model.py` downloads the audio model from
-this project's own GitHub release assets (`tools/fetch_model.py:46, 165-166`). That's a
+this project's own GitHub release assets (`MODEL_URL` in `tools/fetch_model.py`). That's a
 deliberate command you type, once, and it isn't part of the installed app, which already has
 the model inside it.
 
 The optional `bridge/` and the research scripts in `eval/` and `tools/` are not part of the
-app either. `bridge/bridge.py:35` talks to MusicIP, and `bridge/README.md` explains its own
+app either. `bridge/bridge.py` talks to MusicIP, and `bridge/README.md` explains its own
 trust model, which is different from the app's and worth reading before you run it.
 
 ## Attune serves a local web page, and that is worth understanding

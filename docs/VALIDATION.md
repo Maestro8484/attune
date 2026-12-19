@@ -66,4 +66,4 @@ the feature-group weights in `mixer.py` (`_group_weights`).
 1. Run `validate.py`, note `mean_overlap@k` and the worst seeds.
 2. Adjust group weights or add/remove features in `features.py`.
 3. Re-analyze (bump `SCHEMA_VERSION` if the descriptor changed) and re-score.
-4. Repeat until overlap plateaus.
+4. Repeat while the numbers still move, and then stop trusting them. A score like this only narrows down which versions are worth listening to; the one that goes into Attune is picked by ear ([CONTRIBUTING.md](../CONTRIBUTING.md) says why), because a number that rewards more of the same will call a boring playlist a good one.

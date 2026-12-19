@@ -7,7 +7,9 @@ they rank on.
 Pick one in Preferences, under Mixing, with the **Engine** field, or on the command line with
 `--engine`.
 
-## 1. The default: the sound profile, or V2
+The Engine field starts on **Auto**. Auto looks for a MusicIP Mixer running on this PC with its API switched on and uses it if it finds one (section 2); with no MusicIP answering, which is nearly everyone, it uses Attune's own engine (section 1).
+
+## 1. Attune's own engine: the sound profile, or V2
 
 `src/engine.py`, class `V2Engine`, built on `src/hybrid.py`. It starts from one of two
 recipes, and the library decides which. A library records which copy of the CLAP model made
@@ -97,9 +99,9 @@ score = w_clap  * cosine(CLAP)
 The shipped weights, `DEFAULT_WEIGHTS` in `src/hybrid.py`, are
 `clap 1.0, lib 0.4, genre 0.3, bpm 0.3, era 0.1, key 0.0`. Those are the five sliders in the
 mix panel: **CLAP**, **Timbre**, **Genre**, **Tempo**, **Era**, with **Presets** to set them
-together. Two tick boxes sit with them: **MMR variety**, which stops the result filling up
-with near-duplicates of each other, and **Flow ordering**, which arranges the mix rather than
-just ranking it.
+together. Two tick boxes sit with them: **Avoid near-identical picks**, which stops the result
+filling up with near-duplicates of each other, and **Arrange for flow**, which arranges the mix
+rather than just ranking it.
 
 **Two things that are in the code and switched off.** `hybrid.py`'s own notes say why, and
 they are worth reading before anyone turns them on again:
@@ -178,14 +180,9 @@ hybrids and a larger neural model that was later dropped were labelled. What cam
   key, and make matches that are acoustically defensible and musically wrong.
 - **Adding the music-theory constraints fixed that,** and pulled level with or ahead of
   MusicIP by ear.
-- **The hand-crafted spectral vector contributed nothing** once tempo and key were explicit.
-  Every tuned configuration drove its weight to zero. So V2 drops it: CLAP plus theory is the
-  whole engine.
+- **The 79-number descriptor stayed in, at a lower weight.** The versions that dropped it lost by ear, so V2 keeps it as the **Timbre** dial at 0.4, under the fingerprint's 1.0.
 
-The lesson worth keeping: the winning architecture was not more or better acoustic
-statistics. It was learned perceptual similarity plus a few hard musical rules.
-Tempo-octave folding and key compatibility are cheap, interpretable, and did more for
-playlist coherence than any amount of spectral feature engineering.
+The lesson worth keeping: the winning recipe was not more or better acoustic statistics. It was learned perceptual similarity plus a few plain musical facts (genre, tempo and year). Key compatibility and tempo-octave folding looked like the obvious next things to add and neither earned a place: key lost by ear and folding has never been listened to, so both stay switched off, as the section on V2 above says.
 
 **And the metric never decides, with one stated exception.** Retrieval scores are reported,
 never used to pick what ships. A number that rewards more-of-the-same is exactly the number
@@ -195,7 +192,7 @@ stays provisional until it has been listened to.
 
 ## Which should you use?
 
-- **Just use the default.** Your library picks the recipe; you don't have to.
+- **Just leave it on Auto.** Your library picks the recipe; you don't have to.
 - **Still running MusicIP?** Try the adapter and compare. They're genuinely different and
   the old one is genuinely good.
 - **Curious?** `--engine learned` and tell us what you hear.
