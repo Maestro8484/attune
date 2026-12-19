@@ -1172,8 +1172,10 @@ async function saveInPlace(quiet) {
     const j = await jpost('/api/export/m3u_dir',
       { ids: listIds(), replace: S.playlist, flavor: $('flavor').value });
     S.plDirty = false; paintListChrome();
-    if (quiet === true) toast(`Saved to "${j.name}"`);
-    else toast(`Saved "${j.name}" · ${j.count} songs`);
+    // The first save of the day into a playlist file keeps the file as it stood.
+    const kept = j.kept ? `. The file as it was is kept in ${j.kept}` : '';
+    if (quiet === true) toast(`Saved to "${j.name}"${kept}`);
+    else toast(`Saved "${j.name}" · ${j.count} songs${kept}`);
   } catch (e) { toast(e.message, true); }
 }
 
@@ -2334,8 +2336,11 @@ function plexRemoveSelected() {
   const pids = S.rows.filter(r => r.i >= 0 && S.sel.has(r.i) && r.pid != null).map(r => r.pid);
   if (!pids.length) return toast('Pick the songs to remove first', true);
   S.sel.clear();
-  plexEdit('/api/plex/list/remove', { pids },
-    j => `Removed ${j.removed} song${j.removed === 1 ? '' : 's'}`);
+  plexEdit('/api/plex/list/remove', { pids }, j => {
+    // More than one song at once: the list as it was is saved to a file first.
+    if (j.backup) toast(`Removed ${j.removed} songs. A copy of the list as it was is saved in ${j.backup}`);
+    return `Removed ${j.removed} song${j.removed === 1 ? '' : 's'}`;
+  });
 }
 
 /* Songs from anywhere in the window into a Plex playlist: the open one's "Add to", or a

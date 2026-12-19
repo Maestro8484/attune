@@ -24,8 +24,10 @@ from __future__ import annotations
 import io
 import os
 import re
+import shutil
 import sqlite3
 import threading
+import time
 import unicodedata
 from collections import Counter, defaultdict
 
@@ -1115,6 +1117,23 @@ def register(app, ctx):
                          f"{oneline(m.get('artist') or '?')} - "
                          f"{oneline(m.get('title') or os.path.basename(p))}")
             lines.append(out)
+        kept = None
+        if replace:
+            # The file about to be written over may be one another program made, and this
+            # writes every path in Attune's own style and drops any line it does not know.
+            # So the file as it stood is kept first, once a day per playlist, in
+            # playlist-backups beside Attune's settings. No copy, no write.
+            try:
+                d = os.path.join(ctx["cfgmod"].config_dir(), "playlist-backups")
+                os.makedirs(d, exist_ok=True)
+                stem, ext = os.path.splitext(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(replace)))
+                copy = os.path.join(d, f"{stem} {time.strftime('%Y-%m-%d')}{ext}")
+                if not os.path.exists(copy):
+                    shutil.copyfile(dest, copy)
+                    kept = copy
+            except OSError as e:
+                return jsonify(ok=False, error=f"could not keep a copy of the playlist "
+                                               f"first, so nothing was changed: {e}"), 500
         try:
             with open(dest, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write("\n".join(lines) + "\n")
@@ -1129,7 +1148,7 @@ def register(app, ctx):
         # the window can open what it just saved.
         rel = os.path.relpath(dest, os.path.realpath(playlist_dir)).replace(os.sep, "/")
         return jsonify(ok=True, path=dest, name=os.path.basename(dest), rel=rel,
-                       count=len(tracks), fallback=report)
+                       count=len(tracks), fallback=report, kept=kept)
 
     @bp.get("/studio")
     def studio():

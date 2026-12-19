@@ -224,9 +224,16 @@ def register(app, ctx):
             if gone:
                 raise ValueError("The playlist changed on Plex since it was opened. "
                                  "It has been read again; try once more.")
+            # One song taken out is put back by adding it again. Several at once (Ctrl+A
+            # then Delete empties a playlist) is not, so the list is saved to a file first,
+            # the same as before a delete or a whole-order change.
+            saved = _backup(px, info, "before remove") if len(pids) > 1 else None
             for p in pids:
                 px.remove_item(key, p)
-            return {"removed": len(pids)}
+            out = {"removed": len(pids)}
+            if saved:
+                out["backup"] = saved
+            return out
         return _write(run)
 
     @bp.post("/api/plex/list/move")
@@ -253,7 +260,13 @@ def register(app, ctx):
                 raise ValueError("The playlist changed on Plex since it was opened. "
                                  "It has been read again; sort it once more.")
             saved = _backup(px, info, "before reorder")
-            px.replace_items(key, rks)
+            try:
+                px.replace_items(key, rks)
+            except Exception as e:                              # noqa: BLE001
+                # The order is saved by emptying the playlist and filling it again, so a
+                # failure part way leaves it short on Plex. Say where the copy is.
+                raise RuntimeError(f"{e}. The playlist may be incomplete on Plex now; "
+                                   f"the songs as they were are saved in {saved}") from e
             after = [t["rk"] for t in px.playlist_tracks(key)]
             if after != rks:
                 raise RuntimeError("the order read back is not the order sent; "

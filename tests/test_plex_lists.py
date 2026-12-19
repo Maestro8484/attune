@@ -229,3 +229,36 @@ def test_only_this_machine(env):
     assert c.get("/api/plex/list?key=10", environ_base=FOREIGN).status_code == 403
     assert _post(c, "/api/plex/list/delete", {"key": "10"}, env=FOREIGN).status_code == 403
     assert "10" in px.lists
+
+
+def test_removing_several_songs_saves_a_copy_first_and_one_song_does_not(env):
+    # Stranger-use audit 2026-12-19: Ctrl+A then Delete emptied a playlist on the server
+    # with nothing kept. One song is put back by adding it again; several are not.
+    c, px, tmp = env
+    one = px.lists["10"]["items"][0][0]
+    j = _post(c, "/api/plex/list/remove", {"key": "10", "pids": [one]}).get_json()
+    assert j["ok"] and j["removed"] == 1 and "backup" not in j
+    assert not os.path.isdir(os.path.join(str(tmp), "plex-backups"))
+    rest = [pid for pid, _rk in px.lists["10"]["items"]]
+    j = _post(c, "/api/plex/list/remove", {"key": "10", "pids": rest}).get_json()
+    assert j["ok"] and j["removed"] == 3 and _order(px) == []
+    assert "before remove" in j["backup"]
+    saved = open(j["backup"], encoding="utf-8").read().splitlines()
+    assert [ln for ln in saved if not ln.startswith("#")] == [
+        f"{ROOT}/song2.mp3", f"{ROOT}/song3.mp3", f"{ROOT}/elsewhere.mp3"]
+
+
+def test_a_reorder_that_fails_part_way_says_where_the_copy_is(env):
+    # The order is saved by emptying the playlist and filling it again. If the filling
+    # fails, the playlist is short on the server, and the message has to name the copy.
+    c, px, tmp = env
+
+    def breaks(key, rks):
+        px.lists[key]["items"] = []
+        raise OSError("timed out")
+    px.replace_items = breaks
+    r = _post(c, "/api/plex/list/order", {"key": "10", "rks": ["9", "3", "2", "1"]})
+    err = r.get_json()["error"]
+    assert r.status_code == 502 and "timed out" in err and "plex-backups" in err
+    copies = os.listdir(os.path.join(str(tmp), "plex-backups"))
+    assert len(copies) == 1 and copies[0] in err

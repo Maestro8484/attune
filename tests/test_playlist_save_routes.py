@@ -148,3 +148,24 @@ def test_plex_accepts_the_list_and_gets_as_far_as_the_plex_settings(env):
                     environ_base={"REMOTE_ADDR": "127.0.0.1"})
     assert r.status_code == 400
     assert r.get_json()["error"] != "bad ids"
+
+
+def test_save_keeps_the_file_as_it_stood_once_a_day(env):
+    # Stranger-use audit 2026-12-19: one drag in an opened playlist writes the whole file
+    # again in Attune's own path style, and the file may be one another program made.
+    # The file as it stood is kept first, once a day per playlist.
+    client, pl = env
+    target = pl / "sub" / _pl("Made elsewhere")
+    theirs = "#EXTM3U\n#a line another program wrote\nrelative/" + _song(7) + "\n"
+    target.write_text(theirs, encoding="utf-8")
+    j = _save(client, ids=[1, 2], replace=_pl("Made elsewhere", "sub")).get_json()
+    assert j["ok"] and j["kept"], j
+    assert os.path.basename(os.path.dirname(j["kept"])) == "playlist-backups"
+    assert not j["kept"].startswith(str(pl))              # never left in the playlist folder
+    assert open(j["kept"], encoding="utf-8").read() == theirs
+    assert _songs_in(target) == [_song(1), _song(2)]
+    # a second save the same day leaves the first copy alone: it is the file as it stood
+    j2 = _save(client, ids=[2, 1], replace=_pl("Made elsewhere", "sub")).get_json()
+    assert j2["ok"] and j2["kept"] is None
+    assert open(j["kept"], encoding="utf-8").read() == theirs
+    assert _songs_in(target) == [_song(2), _song(1)]
