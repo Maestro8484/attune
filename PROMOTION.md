@@ -146,12 +146,11 @@ Source is MIT. The installer is GPL because of what's bundled inside it (a tag l
 Links:
 
 - Source and docs: https://github.com/Maestro8484/attune
-- Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.2
-- Demo video: [TODO YouTube link]
+- Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.3
 
 ### Reddit post (r/selfhosted, r/musichoarder, r/Plex)
 
-The GitHub and installer links are filled in. Delete the Demo line before pasting until a video exists.
+The GitHub and installer links are filled in. There's no demo video yet; when one exists, add a Demo line under the installer link.
 
 Title: Built an offline "sounds like this song" playlist maker for my own music files, with Plex push and USB export. Open source. A modernized, spiritual successor to MusicIP Mixer.
 
@@ -175,8 +174,7 @@ Stuff this sub might care about:
 One thing I found out on the way, by measuring the old program through its own local interface: MusicIP's variety slider was never "diversity logic". It ranks your whole library once and flips a biased coin down the list. The bias is exactly one over one-plus-the-setting. Twenty years of forum lore about "journeys" was a coin flip.
 
 GitHub: https://github.com/Maestro8484/attune
-Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.2
-Demo: [TODO YouTube link]
+Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.3
 
 Happy to answer questions about the analysis, the Plex push, or what MusicIP actually did under the hood.
 
