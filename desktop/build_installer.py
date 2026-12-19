@@ -149,6 +149,28 @@ def assert_no_numba_cache(dist):
             f"Build again with desktop/build.py, which removes them.")
 
 
+def assert_build_is_this_version(dist, version):
+    """Refuse to package a build folder that is not the version being released.
+
+    The installer and the zip are named from this repository's VERSION file, so a folder
+    built before the version moved would come out under the new name with the old program
+    inside (seen 2026-12-19: dist/Attune was an earlier build, and it is the default
+    folder). desktop/build.py puts its own copy of VERSION inside the build since 0.2.3;
+    the two have to agree."""
+    built = os.path.join(dist, "_internal", "attune", "VERSION")
+    try:
+        with open(built, encoding="utf-8") as fh:
+            said = fh.read().strip()
+    except OSError:
+        said = ""
+    if said != version:
+        raise SystemExit(
+            f"[build_installer] REFUSING to package: this is to be Attune {version}, and the "
+            f"build folder says it is {said or 'nothing (no VERSION file inside it)'}.\n"
+            f"  {dist}\n"
+            f"Build again with desktop/build.py and package that folder.")
+
+
 def assert_no_database(dist):
     """Refuse to package a folder holding a library database. See the module docstring.
 

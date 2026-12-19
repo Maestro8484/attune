@@ -145,3 +145,28 @@ def test_ensure_license_texts_catches_an_archive_without_them(tmp_path):
     with pytest.raises(SystemExit) as e:
         build_installer._ensure_license_texts(str(zip_path), "Attune")
     assert "licenses" in str(e.value)
+
+
+def test_a_build_folder_of_another_version_is_refused(tmp_path):
+    # Seen 2026-12-19: the release script's default folder held an earlier build, and the
+    # installer is named from the repository's VERSION file, so that build would have gone
+    # out as the new version. The build carries its own VERSION file; the two must agree.
+    dist = _fake_dist(tmp_path)
+    with pytest.raises(SystemExit) as none_inside:
+        build_installer.assert_build_is_this_version(dist, "9.9.9")
+    assert "no VERSION file" in str(none_inside.value)
+    inside = os.path.join(dist, "_internal", "attune")
+    os.makedirs(inside)
+    with open(os.path.join(inside, "VERSION"), "w", encoding="utf-8") as fh:
+        fh.write("9.9.8\n")
+    with pytest.raises(SystemExit) as older:
+        build_installer.assert_build_is_this_version(dist, "9.9.9")
+    assert "9.9.8" in str(older.value) and "9.9.9" in str(older.value)
+    with open(os.path.join(inside, "VERSION"), "w", encoding="utf-8") as fh:
+        fh.write("9.9.9\n")
+    build_installer.assert_build_is_this_version(dist, "9.9.9")     # the same: no refusal
+
+
+def test_the_release_script_runs_that_check():
+    src = open(os.path.join(REPO, "tools", "make_release.py"), encoding="utf-8").read()
+    assert "assert_build_is_this_version(dist, version)" in src
