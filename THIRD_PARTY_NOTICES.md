@@ -237,6 +237,15 @@ Attune's own code is MIT, but a few files carry a port of somebody else's work. 
 - embed.py loads the CLAP model's trained checkpoint, whose tensors are named the way its makers' code names them. The table and the loop that rename them for the transformers ClapModel are ported from the conversion script the transformers project publishes for these checkpoints. embed.py runs only when someone points Attune at their own Python with torch installed; the attribution is in the file's own comments. Attune's code around it is MIT.
 - License text: [LICENSE](licenses/hugging-face-transformers-checkpoint-key-renaming/LICENSE)
 
+### Music Assistant (Sonic Analysis prompt pairs)
+
+- License: **Apache-2.0**
+- Upstream: https://github.com/music-assistant/server
+- _internal/attune/src/models/earfeel.json  (55,032 bytes, sha256 1a27f98f425b9e1c)
+- attribution still in the shipped file: "Music Assistant's Sonic Analysis provider" in _internal/attune/src/models/earfeel.json
+- earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, Heat, Voice and Grain), each computed from a pair of short text descriptions. The approach and the starting pairs are from Music Assistant's Sonic Analysis provider; the file names that source in its own `source` field. The numbers in the file were computed on the author's machine and the code that reads it is Attune's own, MIT.
+- License text: [LICENSE](licenses/music-assistant-sonic-analysis-prompt-pairs/LICENSE)
+
 ## What the generator could not account for
 
 This section is written by the tool, not by hand. An empty list is a result, not an omission.
