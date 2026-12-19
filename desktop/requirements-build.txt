@@ -7,6 +7,10 @@
 #
 # Python 3.12.10, 64-bit, Windows.
 # Recorded with `python -m pip freeze` against mixer-ng\.venv-standalone on 2026-09-20.
+# 2026-12-19, for 0.2.3: certifi, msgpack, urllib3 and Werkzeug moved to the versions that
+# carry their makers' security fixes (checked against osv.dev). Nothing else changed.
+# setuptools has one low-rated advisory about installing old-style wheels, which a
+# frozen app never does, and was left where it is.
 #
 # To rebuild that environment from scratch:
 #   py -3.12 -m venv .venv-standalone
@@ -28,7 +32,7 @@ altgraph==0.17.5
 audioread==3.1.0
 blinker==1.9.0
 bottle==0.13.4
-certifi==2026.6.17
+certifi==2026.10.18
 cffi==2.1.0
 charset-normalizer==3.4.9
 click==8.4.2
@@ -45,7 +49,7 @@ lazy-loader==0.5
 librosa==0.11.0
 llvmlite==0.48.0
 MarkupSafe==3.0.3
-msgpack==1.2.1
+msgpack==1.2.3
 mutagen==1.48.1
 narwhals==2.24.0
 numba==0.66.0
@@ -71,6 +75,6 @@ soundfile==0.14.0
 soxr==1.1.0
 threadpoolctl==3.6.0
 typing_extensions==4.16.0
-urllib3==2.7.0
+urllib3==2.8.0
 watchdog==6.0.0
-Werkzeug==3.1.8
+Werkzeug==3.1.9
