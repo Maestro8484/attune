@@ -5,6 +5,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-19
+
+### Added (2026-12-19, the window says which version it is)
+
+- **Attune tells you its version.** Open Preferences and the version sits at the top, beside the title, so when something goes wrong you can say which one you're on without hunting for the installer you downloaded.
+
+### Changed (2026-12-19)
+
+- **The export panel no longer warns you about a network share you don't have.** With no network folder set, the line under **Path style** used to read like a fault ("Paths will stay local: Attune still needs..."), although the playlist saved and played fine on the PC it was made on. It now says the paths will be this PC's own, which is all you need to play the list here, and where to set a network folder if you want another device to play it.
+
+### Fixed (2026-12-19, the pages against the program)
+
+- **The privacy page says when Attune talks to your Plex server.** It used to say nothing went there until you pressed a button. Once a server is set up, Attune asks it for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up), and a star rating goes there too while **Also send ratings to Plex** is ticked.
+- **The first-run page says what writes into a song file.** Uninstalling never touches your music, which is what the page meant, but a star rating and **Edit Tags** do write into the file, and the page now says so.
+- **The engines page and the validation guide match the program.** The Engine field starts on Auto, the two tick boxes are called what the window calls them, and the 79-number descriptor is described as kept in V2 (the page had it as dropped).
+
+### Security (2026-12-19)
+
+- **Four of the libraries that come inside the installer were moved to their patched versions** (certifi, urllib3, Werkzeug and msgpack), after their makers published security fixes for the ones 0.2.2 carried.
+
 ### Added (2026-12-18, every Plex playlist editable in the window)
 
 - **On Plex, in the sidebar.** Every audio playlist on your Plex server is listed, whichever app made it. Open one and change it right there: drag to reorder, Delete to remove, drop songs on its name to add, Rename and Delete in its bar. Each change goes to Plex the moment you make it, and the list on screen is read back from Plex afterwards.
