@@ -339,7 +339,7 @@ Details, with the file and line behind each claim, in [docs/PRIVACY.md](docs/PRI
 
 ## Status and limits
 
-Attune is v0.2.3. It's the app its author uses every day on a library of over twenty thousand
+Attune is at version 0.2.3. It's the app its author uses every day on a library of over twenty thousand
 tracks. Expect rough edges.
 
 - **Coming from 0.1?** Install over the top. Your library, playlists and settings carry on,

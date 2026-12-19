@@ -27,7 +27,7 @@ instruction needs a real filename. Grep for the old version and update every hit
     grep -rn "0\.1\.0" README.md INSTALL.md SECURITY.md docs/
 
 Today that is the download filename in README.md and INSTALL.md, the `Get-FileHash` example
-in three files, and the "Attune is v0.1.0" line in README.md. The links to the Releases page
+in three files, and the "Attune is at version ..." line in README.md. The links to the Releases page
 carry no version and do not need touching.
 
 ## 2. Build the app
