@@ -1287,6 +1287,20 @@ body:not(.inLibrary) .viewBar .viewToggle { display:none; }
 #plList li.plFolder b { margin-left:4px; }
 #plList li.plChild { padding-left:22px; }
 
+/* On Plex (TODO.md row 71): the count beside each name, the lock look of a playlist Plex
+   builds from a rule, the name a drag of songs is over, and the "saved to Plex" line. */
+/* Two long lists in one pane: the heading between them keeps its height (the way #tree
+   does, above) and the folder list and the Plex list share what is left evenly, each
+   scrolling on its own. Without this the heading was squeezed to a 13px sliver and the
+   folder list to two rows (seen 2026-12-18 at 1024x768). */
+#treePlex { flex:0 0 auto; overflow:visible; }
+#plList, #plxList { flex:1 1 0; min-height:72px; }
+#plxList li b { margin-left:4px; color:var(--muted); font-weight:400; }
+#plxList li.plxSmart { color:var(--muted); }
+#plxList li.dropTarget { outline:2px solid var(--accent); outline-offset:-2px; }
+#plxSaved { margin-left:8px; }
+#plxSaved.err { color:var(--bad, #e06c6c); }
+
 
 /* ================================================================================
    2026-10-05: the chrome brought up to date, in every theme. Flat matte surfaces,

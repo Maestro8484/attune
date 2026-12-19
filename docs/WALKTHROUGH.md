@@ -194,6 +194,29 @@ Then press **More...** in the SEND TO bar, and under **Mirror a folder to a Plex
 Two buttons rather than one is deliberate. You see what's about to happen before anything
 happens.
 
+### Edit any Plex playlist from Attune
+
+Once Plex is set up, the sidebar has an **On Plex** group under Playlists: every audio playlist on your Plex server, whichever app made it, with its song count beside it. Click one to open it in the song list.
+
+Every change goes to Plex as you make it. There is no Save button for these:
+
+- **Move a song**: drag it to its new place.
+- **Remove songs**: select them and press **Delete**, or right-click and choose **Remove from This Playlist**.
+- **Add songs**: drag them from any list onto the playlist's name under **On Plex**. Or right-click and choose **Add to "..." on Plex**, which adds to the last Plex playlist you opened.
+- **Rename** and **Delete...** sit in the list's bar.
+
+The line beside those buttons says when the last change reached Plex. If Plex turns a change down (the playlist changed somewhere else in the meantime, say), the line says so and the list is read again from Plex.
+
+A **column sort** is the one change that waits for you, because it rewrites the whole running order at once: the list shows sorted, and **Save this order to Plex** makes it so.
+
+Before a whole-order change or a delete, Attune saves the playlist's songs to a file in a `plex-backups` folder beside its settings, so a list can be made again.
+
+Changes made in Plexamp or Plex Web show up here too. Attune asks Plex every 30 seconds while the window is open, and when you come back to the window.
+
+Playlists Plex builds from a rule (smart playlists, marked with a lock) open read-only. Change their rule in Plex. A song Plex has that Attune's library doesn't shows greyed, marked **Not in Attune**.
+
+A playlist from your playlist folder works the same way now: drag a song and the file is saved straight away. A column sort there waits for **Save this order**.
+
 ---
 
 ## When something goes wrong

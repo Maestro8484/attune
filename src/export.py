@@ -591,6 +591,82 @@ class PlexExporter:
                 "web_url": self.web_url(key),
                 "final_keys": [rk for _pid, rk in after]}
 
+    # ------------------------------------------- editing any playlist (TODO.md row 71)
+    # Every call below was run against this server on a throwaway playlist on
+    # 2026-12-18 and read back after each step: list, read, add, remove one slot, move
+    # one slot (with and without `after`), rename, delete. A playlist Plex builds from a
+    # rule (smart) has no slots to edit; the callers refuse those before getting here.
+
+    def list_playlists(self):
+        """Every audio playlist on the server: [{key, title, smart, count, updated}]."""
+        d = self._get("/playlists", {"playlistType": "audio"})
+        return [{"key": str(p.get("ratingKey")), "title": p.get("title") or "",
+                 "smart": bool(p.get("smart")), "count": p.get("leafCount") or 0,
+                 "updated": p.get("updatedAt") or 0}
+                for p in d.get("MediaContainer", {}).get("Metadata", [])]
+
+    def playlist_info(self, playlist_key):
+        """{key, title, smart, count, updated} for one playlist; KeyError if it is gone."""
+        try:
+            d = self._get(f"/playlists/{playlist_key}")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise KeyError(playlist_key)
+            raise
+        md = d.get("MediaContainer", {}).get("Metadata", [])
+        if not md:
+            raise KeyError(playlist_key)
+        p = md[0]
+        return {"key": str(p.get("ratingKey")), "title": p.get("title") or "",
+                "smart": bool(p.get("smart")), "count": p.get("leafCount") or 0,
+                "updated": p.get("updatedAt") or 0}
+
+    def playlist_tracks(self, playlist_key):
+        """The songs in a playlist, in order: [{pid, rk, title, artist, album, seconds,
+        file}]. `pid` (playlistItemID) is the slot, the thing remove and move take; a
+        smart playlist has none, so it is None there. One request: a 14,234-song list
+        came back whole in 6.9 s, measured 2026-12-18."""
+        d = self._get(f"/playlists/{playlist_key}/items")
+        out = []
+        for m in d.get("MediaContainer", {}).get("Metadata", []):
+            part = ((m.get("Media") or [{}])[0].get("Part") or [{}])[0]
+            out.append({"pid": m.get("playlistItemID"), "rk": str(m.get("ratingKey")),
+                        "title": m.get("title") or "",
+                        "artist": m.get("originalTitle") or m.get("grandparentTitle") or "",
+                        "album": m.get("parentTitle") or "",
+                        "seconds": int((m.get("duration") or 0) / 1000),
+                        "file": part.get("file") or ""})
+        return out
+
+    def add_items(self, playlist_key, keys, chunk=400):
+        """Append `keys` to the end, in order. Sent in chunks so a long list never
+        becomes one enormous address."""
+        keys = [str(k) for k in keys]
+        for n in range(0, len(keys), chunk):
+            self._put(f"/playlists/{playlist_key}/items",
+                      {"uri": self._library_uri(keys[n:n + chunk])})
+
+    def remove_item(self, playlist_key, pid):
+        self._delete(f"/playlists/{playlist_key}/items/{pid}")
+
+    def move_item(self, playlist_key, pid, after_pid=None):
+        """Move one slot to just after `after_pid`, or to the top when that is None."""
+        params = {"after": after_pid} if after_pid else None
+        self._put(f"/playlists/{playlist_key}/items/{pid}/move", params)
+
+    def replace_items(self, playlist_key, keys):
+        """Make the playlist hold exactly `keys`, in that order, keeping the playlist
+        itself (its key, so every phone and car that points at it still does). Empties it
+        and re-adds in chunks; the caller saves a copy first."""
+        self._delete(f"/playlists/{playlist_key}/items")
+        self.add_items(playlist_key, keys)
+
+    def rename_playlist(self, playlist_key, title):
+        self._put(f"/playlists/{playlist_key}", {"title": title})
+
+    def delete_playlist(self, playlist_key):
+        self._delete(f"/playlists/{playlist_key}")
+
     def match(self, local_paths):
         """Return (rating_keys_in_order, missed_local_paths)."""
         if self._index is None:

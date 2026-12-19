@@ -5,6 +5,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-18, every Plex playlist editable in the window)
+
+- **On Plex, in the sidebar.** Every audio playlist on your Plex server is listed, whichever app made it. Open one and change it right there: drag to reorder, Delete to remove, drop songs on its name to add, Rename and Delete in its bar. Each change goes to Plex the moment you make it, and the list on screen is read back from Plex afterwards.
+- **Changes made in Plexamp or Plex Web show up in Attune** within about 30 seconds, without exporting anything again.
+- **Smart playlists open read-only**, marked with a lock, because Plex builds them from a rule.
+- **A copy is saved before anything that can't be undone.** Before a delete or a whole-order change, the playlist's songs go into a file in `plex-backups` beside Attune's settings.
+
+### Changed (2026-12-18)
+
+- **A playlist from your playlist folder saves itself when you drag a song.** The Save button now appears only after a column sort, as **Save this order**.
+
 ## [0.2.2] - 2026-11-09
 
 ### Fixed (2026-11-09, a rescan that would not stop)

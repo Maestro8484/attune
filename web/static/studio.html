@@ -291,6 +291,8 @@
   <li data-act="lessartist">Less Like This Artist</li>
   <li class="sep"></li>
   <li data-act="drop">Remove from Mix<kbd>Del</kbd></li>
+  <li data-act="plremove" id="ctxPlRemove" hidden>Remove from This Playlist<kbd>Del</kbd></li>
+  <li data-act="pladd" id="ctxPlAdd" hidden>Add to Plex Playlist</li>
   <li data-act="dropartist"><span>Block This Artist</span></li>
   <li class="sep"></li>
   <li data-act="play">Play</li>
@@ -376,6 +378,13 @@
             autocomplete="off" title="Type part of a name to narrow the list"></li>
       </ul>
       <ul id="plList" class="tree pl"></ul>
+      <!-- Every audio playlist on the Plex server, opened and edited here (TODO.md row 71,
+           2026-12-18). Hidden until Plex is set up in Preferences. An edit to one goes
+           straight to Plex; there is no Save step. Drop songs on a name to add them. -->
+      <ul id="treePlex" class="tree" hidden>
+        <li class="grouphead" title="The playlists on your Plex server. Open one to change it here: every change goes to Plex as you make it. Drop songs on a name to add them.">On Plex <b id="plxN">0</b></li>
+      </ul>
+      <ul id="plxList" class="tree pl" hidden></ul>
     </div>
   </aside>
 
@@ -430,6 +439,11 @@
           <button id="lPlay" class="lPrimary" title="Play this list from the top, in this order">▶ Play</button>
           <button id="lSaveNew" title="Save this list, in this order, as a new playlist">Save as new…</button>
           <button id="lSave" title="Write this list back into the playlist you opened" hidden>Save</button>
+          <!-- A Plex playlist opened from On Plex (plexlists.py): rename and delete it, and
+               the line that says each change has reached Plex. -->
+          <button id="lPlxRename" title="Give this Plex playlist a new name" hidden>Rename…</button>
+          <button id="lPlxDelete" title="Delete this playlist from Plex. Its songs are saved to a file first." hidden>Delete…</button>
+          <span id="plxSaved" class="hint" hidden></span>
           <!-- The trace (2026-10-05): how this list was built, from the engine's own
                account. Mix view only, and only when the engine sent one. trace.js. -->
           <button id="lTrace" title="Show the magic: everything Attune did to make this list, in a listener's words, with every song it looked at (T)" hidden>◈ Show the magic</button>

@@ -914,7 +914,7 @@ function rowsHtml(rows, opts = {}) {
   const seed = opts.seed ?? (S.view === 'mix' ? S.seed : null);
   const playing = (typeof Player !== 'undefined') ? Player.currentPool() : -1;
   const cols = shownCols();
-  const draggable = DRAG_VIEWS.has(S.view);
+  const draggable = DRAG_VIEWS.has(S.view) || S.plexLists.length > 0;
   const base = opts.base || 0;              // appendRows() continues the numbering
   return rows.map((r, k0) => {
     const k = base + k0;
@@ -956,7 +956,7 @@ function rowsHtml(rows, opts = {}) {
     // able to answer "which file is this?" — those tracks appear in no other view, so the
     // path is the only handle on them.
     const tip = r.tip ? ` title="${esc(r.tip)}"` : '';
-    return `<tr data-i="${r.i}"${tip} ${draggable ? 'draggable="true"' : ''} class="${cls.join(' ')}">${tds}</tr>`;
+    return `<tr data-i="${r.i}"${tip} ${draggable && (r.i >= 0 || DRAG_VIEWS.has(S.view)) ? 'draggable="true"' : ''} class="${cls.join(' ')}">${tds}</tr>`;
   }).join('');
 }
 function appendRows(rows) {
@@ -1000,9 +1000,15 @@ function paintListChrome() {
   const ordered = ORDERED_VIEWS.has(S.view);
   $('listTools').hidden = !ordered;
   paintSendBar(ordered);
-  $('lSave').hidden = S.view !== 'playlist';
+  const onPlex = S.view === 'playlist' && !!S.plex;
+  // A folder playlist saves itself as it is edited; its Save button is only for a column
+  // sort, which rewrites the whole order. Same for a Plex playlist, where it says Plex.
+  $('lSave').hidden = S.view !== 'playlist' || !S.plDirty || (onPlex && S.plex.smart);
   $('lSave').classList.toggle('dirty', S.view === 'playlist' && S.plDirty);
-  $('lSave').textContent = (S.view === 'playlist' && S.plDirty) ? 'Save changes' : 'Save';
+  $('lSave').textContent = onPlex ? 'Save this order to Plex' : 'Save this order';
+  $('lPlxRename').hidden = !onPlex || S.plex.smart;
+  $('lPlxDelete').hidden = !onPlex || S.plex.smart;
+  if (!onPlex) $('plxSaved').hidden = true;
   if (!ordered) $('saveNewBox').hidden = true;
   // The genre / artist / album boxes describe the whole library, so they belong to the
   // Library view alone, and even there stay folded until asked for.
@@ -1122,7 +1128,8 @@ function openSaveNew() {
   if (!listIds().length) return toast('Nothing to save', true);
   $('saveNewMsg').textContent = ''; $('saveNewMsg').className = 'msg';
   const sr = S.view === 'mix' ? S.rows.find(r => r.i === S.seed) : null;
-  $('saveNewName').value = S.view === 'playlist' && S.playlist
+  $('saveNewName').value = S.view === 'playlist' && S.plex ? S.plex.title + ' (copy)'
+    : S.view === 'playlist' && S.playlist
     ? S.playlist.split('/').pop().replace(/\.m3u8?$/i, '') + ' (copy)'
     : S.view === 'mix' && sr ? `like ${sr.title}`
     : S.view === 'nowplaying' ? 'Queue ' + new Date().toISOString().slice(0, 10)
@@ -1151,7 +1158,8 @@ async function saveNew() {
   } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
 }
 
-async function saveInPlace() {
+async function saveInPlace(quiet) {
+  if (S.view === 'playlist' && S.plex) return plexSaveOrder();
   if (S.view !== 'playlist' || !S.playlist) return;
   // Songs this playlist names that are not in the library have no id to send, so writing
   // back would quietly delete them from the file. Refuse and say what to do instead.
@@ -1164,8 +1172,21 @@ async function saveInPlace() {
     const j = await jpost('/api/export/m3u_dir',
       { ids: listIds(), replace: S.playlist, flavor: $('flavor').value });
     S.plDirty = false; paintListChrome();
-    toast(`Saved "${j.name}" · ${j.count} songs`);
+    if (quiet === true) toast(`Saved to "${j.name}"`);
+    else toast(`Saved "${j.name}" · ${j.count} songs`);
   } catch (e) { toast(e.message, true); }
+}
+
+/* A drag in an opened folder playlist writes the file straight away (Joe 2026-12-18:
+   changes made in the window "autosave to whateve rplaylist edited"). Held for a moment
+   so a run of drags is one write, not ten. */
+let plAutoTimer = 0;
+function folderAutosave() {
+  clearTimeout(plAutoTimer);
+  const name = S.playlist;
+  plAutoTimer = setTimeout(() => {
+    if (S.view === 'playlist' && !S.plex && S.playlist === name) saveInPlace(true);
+  }, 700);
 }
 
 /* Move one row to where another sits, for every list that is a playlist. The queue has
@@ -1177,7 +1198,9 @@ function moveRow(from, to) {
     return queueStep('Move a song in the queue', () => { Player.moveInQueue(from, to); showNowPlaying(); });
   }
   if (S.view === 'mix') return mixStep('Move a song in the mix', () => moveRowNow(from, to));
+  if (S.view === 'playlist' && S.plex) return plexMove(from, to);
   moveRowNow(from, to);
+  if (S.view === 'playlist' && S.playlist) folderAutosave();
 }
 function moveRowNow(from, to) {
   const rows = S.rows.slice();
@@ -1527,7 +1550,7 @@ function queueStep(label, fn) { return History.snapStep(label, queueSnap, queueR
 /* What the list is showing: the genre/artist/album choice, search, smart view, folder,
    which view. Select Artist / Album / Genre in the right-click menu change it. */
 function viewSnap() {
-  return { view: S.view, playlist: S.playlist, smart: S.smart, folder: S.folder, q: S.q,
+  return { view: S.view, playlist: S.playlist, plex: S.plex && S.plex.key, smart: S.smart, folder: S.folder, q: S.q,
            facets: { genre: [...S.facets.genre], artist: [...S.facets.artist], album: [...S.facets.album] } };
 }
 async function viewRestore(v) {
@@ -1535,6 +1558,7 @@ async function viewRestore(v) {
   for (const k of ['genre', 'artist', 'album']) S.facets[k] = new Set(v.facets[k]);
   if (v.view === 'mix') await showMix();
   else if (v.view === 'nowplaying') await showNowPlaying();
+  else if (v.view === 'playlist' && v.plex) await showPlexList(v.plex);
   else if (v.view === 'playlist' && v.playlist) await showPlaylist(v.playlist);
   else await loadLibrary(true);
   return true;
@@ -2081,8 +2105,8 @@ function setRailTab(id) {
 }
 
 async function showPlaylist(name) {
-  S.view = 'playlist'; S.playlist = name; S.plDirty = false;
-  document.querySelectorAll('#tree li').forEach(l => l.classList.remove('on'));
+  S.view = 'playlist'; S.playlist = name; S.plDirty = false; S.plex = null;
+  document.querySelectorAll('#tree li, #plxList li').forEach(l => l.classList.remove('on'));
   document.querySelectorAll('#plList li').forEach(l =>
     l.classList.toggle('on', l.dataset.name === name));
   $('viewLabel').textContent = name;
@@ -2173,10 +2197,198 @@ async function loadPlaylists() {
   $('plFilter').dispatchEvent(new Event('input'));     // keep a typed filter applied
 }
 
+/* ------------------------------------------------------------------ playlists on Plex
+   TODO.md row 71, Joe 2026-12-18: "ensure attune can edit all playlists on plex and
+   vis-versa", and on the design, that a change made in this window must "autosave to
+   whateve rplaylist edited in the attune window". So a Plex playlist has no Save step:
+   every drag, removal, addition, rename and delete is one call to web/plexlists.py, which
+   changes the playlist on the server at once and answers with the playlist read back off
+   it. The window never keeps its own copy, and asks every 30 seconds whether any playlist
+   changed on Plex (Plexamp, Plex Web), so those edits show here too.
+   The one change that waits for a button is a column sort, because it rewrites the whole
+   list in one go: the list shows sorted, and "Save this order to Plex" makes it so. */
+S.plex = null;          // the Plex playlist on screen: {key, title, smart, updated}
+S.plexLast = null;      // the last plain Plex playlist opened: where "Add to" puts songs
+S.plexLists = [];
+let plexChain = Promise.resolve();   // edits go to Plex one at a time, in the order made
+
+function plexSaid(text, cls) {
+  const el = $('plxSaved');
+  el.hidden = !text; el.textContent = text || '';
+  el.className = 'hint' + (cls ? ' ' + cls : '');
+}
+
+async function loadPlexLists() {
+  let j;
+  try { j = await jget('/api/plex/lists'); }
+  catch (e) {
+    // Not set up, or the server is off: the group stays out of the way.
+    $('treePlex').hidden = true; $('plxList').hidden = true; S.plexLists = [];
+    return;
+  }
+  S.plexLists = j.lists;
+  $('treePlex').hidden = false; $('plxList').hidden = false;
+  $('plxN').textContent = j.lists.length;
+  $('plxList').innerHTML = j.lists.map(p => {
+    const tip = p.smart
+      ? `${p.title}: Plex builds this playlist from a rule, so it opens read-only. ${p.count} songs.`
+      : `Open ${p.title} (${p.count} songs). Changes go to Plex as you make them. Drop songs here to add them.`;
+    return `<li data-plex="${esc(p.key)}" data-name="${esc(p.title)}"${p.smart ? ' class="plxSmart"' : ''}`
+      + ` title="${esc(tip)}"><span class="ti">${p.smart ? '🔒' : '≡'}</span>${esc(p.title)}`
+      + ` <b>${p.count}</b></li>`;
+  }).join('');
+  markPlexOn();
+  $('plFilter').dispatchEvent(new Event('input'));
+  // The playlist on screen was changed somewhere else (Plexamp, Plex Web): read it again.
+  if (S.view === 'playlist' && S.plex) {
+    const now = j.lists.find(p => p.key === S.plex.key);
+    if (!now) {
+      toast(`"${S.plex.title}" was deleted on Plex`, true);
+      S.plex = null; loadLibrary(true);
+    } else if (now.updated !== S.plex.updated && !S.plDirty) {
+      await showPlexList(now.key, { quiet: true });
+      plexSaid('Changed on Plex, shown as it is now');
+    }
+  }
+}
+
+function markPlexOn() {
+  document.querySelectorAll('#plxList li').forEach(l =>
+    l.classList.toggle('on', S.view === 'playlist' && !!S.plex && l.dataset.plex === S.plex.key));
+}
+
+/* Rows the server sent, onto the screen. A song Plex has and Attune's library does not
+   comes back with i = -1 and shows greyed, with the reason on its Status cell. */
+function paintPlexList(j) {
+  S.plex = { key: j.key, title: j.title, smart: j.smart, updated: j.updated };
+  if (!j.smart) S.plexLast = { key: j.key, title: j.title };
+  S.plDirty = false;
+  $('viewLabel').textContent = j.title;
+  renderRows(j.rows.map(r => r.outside ? { ...r, unmixable: true } : r));
+  const secs = j.rows.reduce((a, r) => a + (r.seconds || 0), 0);
+  $('viewSub').textContent = `On Plex · ${j.rows.length} songs · ${hms(secs)}`
+    + (j.outside ? ` · ${j.outside} not in Attune's library` : '')
+    + (j.smart ? ' · Plex builds this one from a rule, so it is read-only here'
+               : ' · every change goes to Plex as you make it');
+  markPlexOn();
+}
+
+async function showPlexList(key, { quiet = false } = {}) {
+  S.view = 'playlist'; S.playlist = null; S.plDirty = false;
+  document.querySelectorAll('#tree li, #plList li').forEach(l => l.classList.remove('on'));
+  const known = S.plexLists.find(p => p.key === key);
+  if (!quiet) {
+    $('viewLabel').textContent = known ? known.title : 'Plex playlist';
+    $('viewSub').textContent = 'Reading it from Plex…';
+    plexSaid('');
+  }
+  $('btnBackLib').hidden = false; $('pager').innerHTML = '';
+  $('queueTools').hidden = true;
+  try { paintPlexList(await jget('/api/plex/list?key=' + encodeURIComponent(key))); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* One edit to the open Plex playlist. Queued behind any edit still on its way, so two
+   quick drags reach Plex in the order they were made. On a refusal the list is read
+   again, so the screen never shows something Plex does not hold. */
+function plexEdit(path, body, said) {
+  const key = S.plex && S.plex.key;
+  if (!key) return Promise.resolve();
+  plexSaid('Saving to Plex…');
+  plexChain = plexChain.then(async () => {
+    try {
+      const j = await jpost(path, { key, ...body });
+      if (j.deleted) return j;
+      if (S.view === 'playlist' && S.plex && S.plex.key === key) paintPlexList(j);
+      plexSaid(said(j) + ' · saved to Plex ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+      loadPlexLists();               // the count and name beside it in the sidebar
+      return j;
+    } catch (e) {
+      plexSaid('Not saved: ' + e.message, 'err');
+      toast(e.message, true);
+      if (S.view === 'playlist' && S.plex && S.plex.key === key) await showPlexList(key, { quiet: true });
+      return null;
+    }
+  });
+  return plexChain;
+}
+
+function plexWritable() {
+  if (!(S.view === 'playlist' && S.plex)) return false;
+  if (S.plex.smart) { toast('Plex builds this playlist from a rule, so it cannot be edited here.', true); return false; }
+  return true;
+}
+
+function plexMove(from, to) {
+  if (!plexWritable()) return;
+  const rows = S.rows.slice();
+  const [r] = rows.splice(from, 1);
+  rows.splice(to, 0, r);
+  renderRows(rows);                       // shown at once; Plex's answer repaints it
+  const after = to > 0 ? rows[to - 1].pid : null;
+  plexEdit('/api/plex/list/move', { pid: r.pid, after }, () => `Moved "${r.title}"`);
+}
+
+function plexRemoveSelected() {
+  if (!plexWritable()) return;
+  const pids = S.rows.filter(r => r.i >= 0 && S.sel.has(r.i) && r.pid != null).map(r => r.pid);
+  if (!pids.length) return toast('Pick the songs to remove first', true);
+  S.sel.clear();
+  plexEdit('/api/plex/list/remove', { pids },
+    j => `Removed ${j.removed} song${j.removed === 1 ? '' : 's'}`);
+}
+
+/* Songs from anywhere in the window into a Plex playlist: the open one's "Add to", or a
+   drop on a name under On Plex. Not the open list? Open it, so the result is on screen. */
+async function plexAdd(key, ids) {
+  if (!ids.length) return;
+  const p = S.plexLists.find(x => x.key === key);
+  if (p && p.smart) return toast(`Plex builds "${p.title}" from a rule, so songs cannot be added to it.`, true);
+  if (!(S.view === 'playlist' && S.plex && S.plex.key === key)) await showPlexList(key);
+  const n = ids.length;
+  plexEdit('/api/plex/list/add', { ids }, j => {
+    const bits = [`Added ${j.added} song${j.added === 1 ? '' : 's'}`];
+    if (j.already) bits.push(`${j.already} already there`);
+    if (j.missed && j.missed.length) bits.push(`${j.missed.length} not in Plex's library`);
+    return bits.join(', ');
+  });
+  toast(`Adding ${n} song${n === 1 ? '' : 's'} to "${p ? p.title : 'the playlist'}"`);
+}
+
+async function plexRename() {
+  if (!plexWritable()) return;
+  const name = (prompt('New name for this Plex playlist:', S.plex.title) || '').trim();
+  if (!name || name === S.plex.title) return;
+  await plexEdit('/api/plex/list/rename', { title: name }, j => `Renamed to "${j.renamed}"`);
+}
+
+async function plexDelete() {
+  if (!plexWritable()) return;
+  const n = S.rows.length;
+  if (!confirm(`Delete the playlist "${S.plex.title}" (${n} songs) from Plex?\n\n`
+    + 'It goes from Plex and every app that reads it. The songs themselves stay. '
+    + 'Attune saves the list to a file first, so it can be made again.')) return;
+  const j = await plexEdit('/api/plex/list/delete', {}, () => 'Deleted');
+  if (j && j.deleted) {
+    toast(`Deleted "${j.title}" from Plex. A copy of the list is saved in ${j.backup}`);
+    S.plex = null; plexSaid('');
+    await loadPlexLists();
+    loadLibrary(true);
+  }
+}
+
+/* A column sort is the whole running order changing at once, so it waits for the
+   button rather than rewriting a list of thousands on one header click. */
+async function plexSaveOrder() {
+  if (!plexWritable()) return;
+  const rks = S.rows.map(r => r.rk);
+  await plexEdit('/api/plex/list/order', { rks }, () => 'New order');
+}
+
 function markTree(v) {
   document.querySelectorAll('#tree li[data-view]').forEach(l =>
     l.classList.toggle('on', l.dataset.view === v));
-  document.querySelectorAll('#plList li').forEach(l => l.classList.remove('on'));
+  document.querySelectorAll('#plList li, #plxList li').forEach(l => l.classList.remove('on'));
   if (S._paintSmartFold) S._paintSmartFold();
 }
 
@@ -2201,6 +2413,7 @@ function refreshView() {
   if (S.view === 'library') loadLibrary(false);
   else if (S.view === 'mix') showMix();
   else if (S.view === 'nowplaying') showNowPlaying();
+  else if (S.view === 'playlist' && S.plex) showPlexList(S.plex.key);
   else if (S.view === 'playlist' && S.playlist) showPlaylist(S.playlist);
   else if (S.view === 'failures') showFailures();
 }
@@ -3186,6 +3399,9 @@ function bindEvents() {
     $('plList').querySelectorAll('li.plFolder').forEach(li => {
       li.hidden = !!q && !hits.has(li.dataset.pf);
     });
+    $('plxList').querySelectorAll('li[data-plex]').forEach(li => {
+      li.hidden = !!q && !li.dataset.name.toLowerCase().includes(q);
+    });
   });
   $('plFilter').addEventListener('keydown', e => e.stopPropagation());
 
@@ -3230,8 +3446,17 @@ function bindEvents() {
   // drag-reorder: the queue, a mix, and an opened playlist (see moveRow)
   let dragFrom = null;
   $('tbody').addEventListener('dragstart', e => {
-    if (!DRAG_VIEWS.has(S.view)) return;
     const tr = e.target.closest('tr'); if (!tr) return;
+    // The songs a drop on a Plex playlist name adds: the selection when the dragged row
+    // is in it, else that one row.
+    const di = +tr.dataset.i;
+    S.dragIds = di < 0 ? [] : (S.sel.has(di) ? selectedIds() : [di]);
+    if (!DRAG_VIEWS.has(S.view) || (S.view === 'playlist' && S.plex && S.plex.smart)) {
+      dragFrom = null;
+      e.dataTransfer.effectAllowed = 'copy';
+      try { e.dataTransfer.setData('text/plain', S.dragIds.join(',')); } catch {}
+      return;
+    }
     dragFrom = [...$('tbody').children].indexOf(tr);
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch {}
@@ -3262,7 +3487,38 @@ function bindEvents() {
     if (e.key === 'Escape') { e.preventDefault(); $('saveNewBox').hidden = true; }
     e.stopPropagation();                 // typing a name must not trigger player keys
   });
-  $('lSave').onclick = saveInPlace;
+  $('lSave').onclick = () => saveInPlace();
+  $('lPlxRename').onclick = plexRename;
+  $('lPlxDelete').onclick = plexDelete;
+  // On Plex: open on click; a drop of songs on a name adds them to that playlist.
+  $('plxList').addEventListener('click', e => {
+    const li = e.target.closest('li[data-plex]'); if (!li) return;
+    showPlexList(li.dataset.plex);
+  });
+  $('plxList').addEventListener('dragover', e => {
+    const li = e.target.closest('li[data-plex]');
+    if (!li || li.classList.contains('plxSmart') || !(S.dragIds && S.dragIds.length)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    $('plxList').querySelectorAll('li.dropTarget').forEach(l => l.classList.remove('dropTarget'));
+    li.classList.add('dropTarget');
+  });
+  $('plxList').addEventListener('dragleave', e => {
+    const li = e.target.closest('li[data-plex]'); if (li) li.classList.remove('dropTarget');
+  });
+  $('plxList').addEventListener('drop', e => {
+    const li = e.target.closest('li[data-plex]'); if (!li) return;
+    e.preventDefault();
+    li.classList.remove('dropTarget');
+    const ids = (S.dragIds || []).slice(); S.dragIds = [];
+    plexAdd(li.dataset.plex, ids);
+  });
+  // Ask Plex every 30 seconds whether a playlist changed there (Plexamp, Plex Web), while
+  // the window is on screen.
+  setInterval(() => { if (!document.hidden && !$('treePlex').hidden) loadPlexLists(); }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !$('treePlex').hidden) loadPlexLists();
+  });
   $('lUsb').onclick = () => sendToFolder(listIds());
   $('lExport').onclick = () => {
     $('optionsPanel').hidden = true;
@@ -3469,6 +3725,11 @@ function bindEvents() {
       `<i data-s="${n}" class="${n <= rt ? 'on' : ''}">${n <= rt ? '★' : '☆'}</i>`).join('');
     ctx.querySelector('[data-act="love"] span').textContent =
       ctxOn.row.loved ? '♥ Un-love' : '♥ Love';
+    const onPlex = S.view === 'playlist' && S.plex;
+    $('ctxPlRemove').hidden = !(onPlex && !S.plex.smart);
+    const tgt = S.plexLast;
+    $('ctxPlAdd').hidden = !tgt || !!(onPlex && S.plex.key === tgt.key);
+    if (tgt) $('ctxPlAdd').textContent = `Add to "${tgt.title}" on Plex`;
     History.paint();
     placeFloating(ctx, x, y);
   };
@@ -3536,6 +3797,8 @@ function bindEvents() {
       // filters act on the whole selection when there is one, so you can throw out
       // a block of tracks in one go
       case 'drop': dropTracks(ids, row); break;
+      case 'plremove': plexRemoveSelected(); break;
+      case 'pladd': if (S.plexLast) plexAdd(S.plexLast.key, ids); break;
       case 'dropartist': dropArtists(artistsOf(ids)); break;
       case 'artist': viewStep(`Show the artist ${row.artist || ''}`, () => {
           S.facets.artist = new Set([row.artist]); return loadLibrary(true);
@@ -3630,6 +3893,7 @@ function bindEvents() {
         () => { Player.removeFromQueue(ids); showNowPlaying(); });
     }
     // Del in the mix view throws the selection out of the mix (undoable via the chips)
+    else if (e.key === 'Delete' && S.view === 'playlist' && S.plex) plexRemoveSelected();
     else if (e.key === 'Delete' && S.view === 'mix') {
       const ids = selectedIds();
       if (ids.length) dropTracks(ids);
@@ -3734,6 +3998,10 @@ async function initCore() {
     console.error('[core] library', e);
     softFail = 'library view failed to load';
   }
+
+  // Plex is a server on the network: slow or off must never cost the window, so this is
+  // not awaited.
+  loadPlexLists().catch(e => console.error('[core] plex playlists', e));
 
   // Soft, best-effort: a failed rehydration just leaves whatever loadLibrary(true)
   // already rendered on screen, never costs the rest of boot.

@@ -2743,6 +2743,24 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     sl_spec.loader.exec_module(smartlists)
     smartlists.register(app, {"db_path": db_path, "lib": lib, "locked": _locked})
 
+    # ---- every Plex playlist, opened and edited in the window (plexlists.py, TODO.md
+    # row 71). Shares plex_holder with /api/export/plex and the ratings, so the one
+    # library index Plex is paged into is built once and dropped when Plex settings change.
+    def _get_px():
+        try:
+            if "plex" not in plex_holder:
+                plex_holder["plex"] = export.plex_from_settings(cfgmod.load(), cfg, mapper)
+            return plex_holder["plex"]
+        except (SystemExit, ValueError) as e:
+            raise RuntimeError(str(e))
+
+    pxl_spec = importlib.util.spec_from_file_location(
+        "attune_plexlists", os.path.join(HERE, "plexlists.py"))
+    plexlists = importlib.util.module_from_spec(pxl_spec)
+    pxl_spec.loader.exec_module(plexlists)
+    plexlists.register(app, {"eng": eng, "lib": lib, "locked": _locked, "get_px": _get_px,
+                             "mapper": mapper, "config_dir": cfgmod.config_dir})
+
     # ---- mix recipes: named, saved mix-param bundles for Studio/Genius (recipes.py).
     # Registered after smartlists, before scanjob -- no ordering dependency on either,
     # just keeping the additive-table modules grouped together.
