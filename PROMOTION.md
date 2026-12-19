@@ -133,7 +133,7 @@ The lineage matters. Between about 1997 and 2008 a run of PC programs made the c
 What it does:
 
 - Analyzes each track once with a music-trained listening model plus plain measurements of the sound (timbre, tempo, loudness, brightness). Everything is stored in one local database file you can open.
-- Builds a sounds-like playlist from any starting song instantly, with Similarity and Variety sliders.
+- Builds a sounds-like playlist from any starting song instantly, with five sliders (sound, timbre, genre, tempo and era) that say what "similar" is allowed to mean.
 - Exports .m3u8 playlists, copies them with their files to a folder or a USB stick for a car stereo, and pushes them straight to a Plex server.
 - Written into the folder where the music lives, the playlists play as-is on a Logitech Squeezebox through Lyrion Music Server. That's how mine get to the living room.
 - Runs entirely on your machine. No account, no server, nothing leaves the PC unless you point it at your own Plex.
@@ -151,7 +151,7 @@ Links:
 
 ### Reddit post (r/selfhosted, r/musichoarder, r/Plex)
 
-Post after the repository and the installer are public. Fill the links.
+The GitHub and installer links are filled in. Delete the Demo line before pasting until a video exists.
 
 Title: Built an offline "sounds like this song" playlist maker for my own music files, with Plex push and USB export. Open source. A modernized, spiritual successor to MusicIP Mixer.
 
@@ -161,7 +161,7 @@ I built an offline playlist maker for the music files I already own. Pick one so
 
 The idea is not mine. MusicIP Mixer did it, and MusicMagic before that. The company died in 2008, and I kept using the dead program for years because nothing else did the job. So I built a replacement.
 
-Attune is a Windows desktop app. It analyzes your library once (a music-trained listening model plus plain measurements of the sound, all stored in one local database file, SQLite), then builds a playlist from any starting song instantly. Similarity and Variety sliders, like the original.
+Attune is a Windows desktop app. It analyzes your library once (a music-trained listening model plus plain measurements of the sound, all stored in one local database file, SQLite), then builds a playlist from any starting song instantly. Five sliders (sound, timbre, genre, tempo and era) say what "similar" is allowed to mean.
 
 Stuff this sub might care about:
 
@@ -170,7 +170,7 @@ Stuff this sub might care about:
 - Playlists written next to the music on the NAS play as-is on my original Logitech Squeezebox through Lyrion Music Server. No path rewriting.
 - The listening model runs on the CPU (ONNX Runtime). No CUDA, no torch in the installed app.
 - About one mp3 in fourteen in a real collection won't decode without FFmpeg, so it's bundled. That's why the installer is GPL while the source is MIT.
-- If you still have MusicIP running, Attune detects it and can use it to pick the songs. Otherwise you get Attune's own, which came out ahead of MusicIP in a listening test I sat myself: about twenty papers of five songs, only partly blind. I don't call it a win; it's enough that I stopped needing MusicIP.
+- If you still have MusicIP running, Attune detects it and can use it to pick the songs. Otherwise you get Attune's own. An earlier version of it came out ahead of MusicIP in a listening test I sat myself (about twenty papers of five songs, only partly blind), and the way it picks songs now hasn't been judged by ear yet. I don't call it a win; it's enough that I stopped needing MusicIP.
 
 One thing I found out on the way, by measuring the old program through its own local interface: MusicIP's variety slider was never "diversity logic". It ranks your whole library once and flips a biased coin down the list. The bias is exactly one over one-plus-the-setting. Twenty years of forum lore about "journeys" was a coin flip.
 
