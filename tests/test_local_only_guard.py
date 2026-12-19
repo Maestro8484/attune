@@ -68,3 +68,53 @@ def test_the_guard_does_not_refuse_this_machine(client):
 def test_reads_stay_open_to_another_machine(client):
     r = client.get("/api/lib/stats", environ_base=FOREIGN)
     assert r.status_code == 200
+
+
+# ---- a web page on this machine is not Attune's window (stranger-use audit 2026-12-19)
+#
+# A page open in the person's own browser reaches 127.0.0.1 too, and arrives from this
+# machine. The browser names the page in Origin and the address it asked for in Host, and
+# a page cannot change either. These hold the guard to both.
+
+GUARD_WORDS = ("Attune machine itself", "not Attune's own", "own window can change")
+
+
+def _guard_refused(r):
+    body = r.get_json(silent=True) or {}
+    return r.status_code == 403 and any(w in str(body.get("error", "")) for w in GUARD_WORDS)
+
+
+def test_a_web_page_on_this_machine_cannot_change_anything(client):
+    let_in = []
+    for origin in ("http://some-other-site.example", "http://127.0.0.1:9999", "null"):
+        for method, url, endpoint in _write_routes(client.application):
+            r = client.open(url, method=method, json={}, environ_base=LOCAL,
+                            headers={"Origin": origin})
+            if not _guard_refused(r):
+                let_in.append(f"{origin}: {method} {url} ({endpoint}) -> {r.status_code}")
+    assert not let_in, "a page other than Attune's own got through:\n" + "\n".join(let_in)
+
+
+def test_another_sites_name_pointed_at_this_machine_is_refused_even_to_read(client):
+    there = "http://some-other-site.example:8778"
+    assert _guard_refused(client.get("/api/lib/stats", environ_base=LOCAL, base_url=there))
+    assert _guard_refused(client.get("/studio", environ_base=LOCAL, base_url=there))
+    let_in = []
+    for method, url, endpoint in _write_routes(client.application):
+        r = client.open(url, method=method, json={}, environ_base=LOCAL, base_url=there)
+        if not _guard_refused(r):
+            let_in.append(f"{method} {url} ({endpoint}) -> {r.status_code}")
+    assert not let_in, "reached under another site's name:\n" + "\n".join(let_in)
+
+
+def test_attunes_own_window_is_let_through_under_each_name_for_this_machine(client):
+    for here in ("http://127.0.0.1:8778", "http://localhost:8778", "http://[::1]:8778",
+                 "http://127.0.0.1:53011"):
+        r = client.get("/api/lib/stats", environ_base=LOCAL, base_url=here)
+        assert r.status_code == 200, here
+        # the window's own state-changing request carries its own address as Origin;
+        # a script on this machine (no Origin at all) is let through as well
+        for headers in ({"Origin": here}, {}):
+            r = client.post("/api/settings", json={"playlist_name": "x"}, environ_base=LOCAL,
+                            base_url=here, headers=headers)
+            assert not _guard_refused(r), (here, headers, r.get_json(silent=True))

@@ -26,6 +26,7 @@ import os
 import re
 import sqlite3
 import threading
+from urllib.parse import urlsplit
 
 import numpy as np
 from flask import (Flask, Response, jsonify, redirect, render_template_string,
@@ -181,8 +182,7 @@ def _ensure_db(db_path):
         raise SystemExit(
             f"No music library at: {db_path}\n"
             f"If that drive or folder is not available right now, reconnect it and start "
-            f"Attune again. To use a different library, open Preferences and pick one "
-            f"under Library.")
+            f"Attune again.")
     _verify_library_readable(db_path)
 
 
@@ -1527,13 +1527,36 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # caller on another machine (only possible with --host 0.0.0.0) can read and play but
     # never change anything. tests/test_local_only_guard.py walks the whole URL map to hold
     # it there. The older inline checks are left in place; they are now redundant, not wrong.
+    #
+    # A web page open in the person's own browser also arrives from this machine, so the
+    # caller's address alone cannot tell it from Attune's window (stranger-use audit,
+    # 2026-12-19). Two headers the browser sets, and a page cannot change, do. Host is the
+    # name the caller thinks it is talking to: another site's name pointed at 127.0.0.1
+    # (DNS rebinding) shows up there, and is refused for reads as well, since that page
+    # could otherwise read every answer. Origin is the page a state-changing request came
+    # from: any page but Attune's own is refused. A caller that sends no Origin (the
+    # window's own reads, a script on this machine) is not a web page and is let through.
+    # This is the usual guard for a server that listens on this machine only.
+    def _names_this_machine(netloc):
+        try:
+            return (urlsplit("//" + (netloc or "")).hostname or "").lower() in (
+                "127.0.0.1", "localhost", "::1")
+        except ValueError:
+            return False
+
     @app.before_request
     def _state_changes_are_local_only():
+        local = request.remote_addr in ("127.0.0.1", "::1")
+        if local and not _names_this_machine(request.host):
+            return jsonify(ok=False, error="that address is not Attune's own"), 403
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return None
-        if request.remote_addr in ("127.0.0.1", "::1"):
-            return None
-        return jsonify(ok=False, error="only available on the Attune machine itself"), 403
+        if not local:
+            return jsonify(ok=False, error="only available on the Attune machine itself"), 403
+        origin = request.headers.get("Origin")
+        if origin is not None and urlsplit(origin).netloc.lower() != request.host.lower():
+            return jsonify(ok=False, error="only Attune's own window can change things"), 403
+        return None
 
     @app.get("/")
     def index():
