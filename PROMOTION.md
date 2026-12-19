@@ -145,8 +145,8 @@ Source is MIT. The installer is GPL because of what's bundled inside it (a tag l
 
 Links:
 
-- Source and docs: [TODO GitHub link]
-- Installer: [TODO release link]
+- Source and docs: https://github.com/Maestro8484/attune
+- Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.2
 - Demo video: [TODO YouTube link]
 
 ### Reddit post (r/selfhosted, r/musichoarder, r/Plex)
@@ -174,8 +174,8 @@ Stuff this sub might care about:
 
 One thing I found out on the way, by measuring the old program through its own local interface: MusicIP's variety slider was never "diversity logic". It ranks your whole library once and flips a biased coin down the list. The bias is exactly one over one-plus-the-setting. Twenty years of forum lore about "journeys" was a coin flip.
 
-GitHub: [TODO repo link]
-Installer: [TODO release link]
+GitHub: https://github.com/Maestro8484/attune
+Installer: https://github.com/Maestro8484/attune/releases/tag/v0.2.2
 Demo: [TODO YouTube link]
 
 Happy to answer questions about the analysis, the Plex push, or what MusicIP actually did under the hood.
