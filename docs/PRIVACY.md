@@ -2,14 +2,14 @@
 
 Short answer: nothing, unless you set up Plex yourself.
 
-Longer answer, with the file and line behind every claim so you can check rather than trust.
+Longer answer, with the file and the function behind every claim so you can check rather than trust.
 Everything below was read out of the source on 2026-09-21 and checked against it again on 2026-12-19.
 
 ## There is no telemetry
 
 No analytics, no crash reporting, no usage counting, no update check, no licence check, no
 account, no sign-in. There is nothing in Attune that contacts the project, its author, or
-any third party, at any time, for any reason.
+any third party, at any time, for any reason. The window is drawn by Microsoft's WebView2 runtime, which belongs to Windows and not to Attune; whether that runtime talks to Microsoft on its own account was not measured here.
 
 Attune makes network calls in exactly four places in the installed app, and they're all listed
 below. You can confirm the list yourself:
@@ -69,6 +69,9 @@ library together.
 | Settings, including the Plex key | `%APPDATA%\Attune\settings.json` |
 | The analysed library | the database file named in Preferences, under Advanced |
 | Logs | `%APPDATA%\Attune\logs\`, readable from Preferences, under Advanced |
+| Copies of Plex playlists kept before a delete, a new order or a removal of several songs | `%APPDATA%\Attune\plex-backups\` |
+| Playlist files as they stood before Attune wrote over them | `%APPDATA%\Attune\playlist-backups\` |
+| A list of the mixes and playlists Attune has saved or sent, with their songs | `%APPDATA%\Attune\ledger.jsonl` |
 
 `%APPDATA%` is `C:\Users\<you>\AppData\Roaming`. Uninstalling deliberately leaves that folder
 alone so a reinstall doesn't cost you another overnight scan. Delete it by hand if you want

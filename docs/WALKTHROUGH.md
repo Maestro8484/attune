@@ -28,13 +28,14 @@ climbs. Two things are happening: Attune walks your folders and reads the tags, 
 quick, and then it listens to each track, which is not. Listening is once per track, forever.
 A large library takes hours.
 
-You don't have to sit there. The scan carries on in the background and survives being
-interrupted, and the main window has a progress bar along the top with a **Details** button
+You don't have to sit there. The scan carries on in the background while Attune is open. If it is
+interrupted, what it finished is kept and **Rescan library** (Preferences, under Library) carries on
+from there. The main window has a progress bar along the top with a **Details** button
 if you want to watch it.
 
 4. **Start mixing** appears when the scan has finished, not part way through. Press it. Attune
    picks a song, builds a mix from it and starts playing. On a big collection the scan is the
-   end of the wait, so shut the lid and come back; on a small one it is a minute.
+   end of the wait, so leave the PC on and come back; on a small one it is a minute.
 5. To mix from a song of your own choosing, click it in the list.
 6. Press **Create Mix** (or Ctrl+M).
 
@@ -194,16 +195,16 @@ Then press **More...** in the SEND TO bar, and under **Mirror a folder to a Plex
 Two buttons rather than one is deliberate. You see what's about to happen before anything
 happens.
 
-### Edit any Plex playlist from Attune
+### Edit your Plex playlists from Attune
 
-Once Plex is set up, the sidebar has an **On Plex** group under Playlists: every audio playlist on your Plex server, whichever app made it, with its song count beside it. Click one to open it in the song list.
+Once Plex is set up, close Attune and open it again, and the sidebar has an **On Plex** group under Playlists: every audio playlist on your Plex server, whichever app made it, with its song count beside it. Click one to open it in the song list.
 
 Every change goes to Plex as you make it. There is no Save button for these:
 
 - **Move a song**: drag it to its new place.
 - **Remove songs**: select them and press **Delete**, or right-click and choose **Remove from This Playlist**.
 - **Add songs**: drag them from any list onto the playlist's name under **On Plex**. Or right-click and choose **Add to "..." on Plex**, which adds to the last Plex playlist you opened.
-- **Rename** and **Delete...** sit in the list's bar.
+- **Rename...** and **Delete...** sit in the list's bar.
 
 The line beside those buttons says when the last change reached Plex. If Plex turns a change down (the playlist changed somewhere else in the meantime, say), the line says so and the list is read again from Plex.
 
@@ -211,7 +212,7 @@ A **column sort** is the one change that waits for you, because it rewrites the 
 
 Before a whole-order change, a delete, or the removal of more than one song at once, Attune saves the playlist's songs to a file in a `plex-backups` folder beside its settings, so you still have the list. Nothing in the window reads that file back in; it is there for you to open.
 
-Changes made in Plexamp or Plex Web show up here too. Attune asks Plex every 30 seconds while the window is open, and when you come back to the window.
+Changes made in Plexamp or Plex Web show up here too. Attune asks Plex every 30 seconds while the window is showing, and when you come back to the window. If the group isn't there, your Plex server didn't answer the last time Attune asked, so start Attune again once the server is up.
 
 Playlists Plex builds from a rule (smart playlists, marked with a lock) open read-only. Change their rule in Plex. A song Plex has that Attune's library doesn't shows greyed, marked **Not in Attune**.
 

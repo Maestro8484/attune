@@ -125,8 +125,8 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 - **Save a playlist file.** `.m3u8`, readable by MusicBee, foobar2000, Plex, anything.
 - **Push a mix into Plex,** and mirror a folder on disk to a Plex playlist that stays in step
   with it.
-- **Change your Plex playlists from Attune.** Once Plex is set up, every audio playlist on
-  your server is listed under **On Plex**, whichever app made it. Open one and reorder, add,
+- **Change your Plex playlists from Attune.** Once Plex is set up and Attune has been
+  opened again, every audio playlist on your server is listed under **On Plex**, whichever app made it. Open one and reorder, add,
   remove, rename or delete right there, and each change goes to Plex as you make it.
 - **Repair a library.** Find tracks whose files have moved or gone, and relink them.
 
@@ -318,8 +318,8 @@ my own were labelled, so this is a partly blind test and I say so. One paper is 
 full on the [engines page](docs/ENGINES.md); the rest were sat the same way. Five songs on
 one paper is not enough to call a winner, so I don't; twenty papers was enough that I stopped
 needing MusicIP. V2's exact weights are the ones that came out ahead. Two ideas that sound
-clever and lost by ear are deliberately switched off in it: matching keys around the circle of fifths, and folding tempo
-octaves so that 87 and 174 BPM count as the same. Both are in the code and both are off. The
+clever are deliberately switched off in it: matching keys around the circle of fifths, which lost by ear, and folding tempo
+octaves so that 87 and 174 BPM count as the same, which I have never sat down and listened to. Both are in the code and both are off. The
 reasoning is written into `src/hybrid.py` beside the weights themselves.
 
 The whole library lives in one SQLite file. No database server, no vector database, no
@@ -335,7 +335,7 @@ one. There's no telemetry, no analytics, no update check and no account.
 
 The one exception worth naming is the from-source model download, which talks to GitHub once.
 
-Details, with the file and line behind each claim, in [docs/PRIVACY.md](docs/PRIVACY.md).
+Details, with the file and the function behind each claim, in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Status and limits
 
@@ -363,7 +363,8 @@ tracks. Expect rough edges.
   listening.
 - **A star rating and Edit Tags write into the song file,** so your other players see them.
   Attune puts the file's date back afterwards, so a backup that goes by date may not notice
-  the change, and an .sfv or .md5 file kept beside an album will no longer match that song.
+  the change, an .sfv or .md5 file kept beside an album will no longer match that song, and a
+  tool that checks files for silent damage may flag it.
 - **Your music files have to stay where they are.** Attune stores paths, and playback and
   album art read the file off disk. If a drive is unplugged those tracks won't play, though
   mixing still works.

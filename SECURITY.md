@@ -35,11 +35,11 @@ Attune runs on your own machine, on your own files. The things worth reporting:
 - **The `bridge/` component** binds to your whole network with no authentication, on
   purpose, and says so in its own README. That's a stated trust model, not a defect.
 - **The installer isn't code-signed.** Known, stated in the README and the release notes.
-- **A page in your own browser can still ask Attune's local server to read**, the same as it
-  can ask any program listening on your machine, although it can't see the answer. Since
-  0.2.3 Attune refuses a request that changes anything unless it comes from its own window
-  or from a program on your PC, and refuses everything sent under another site's name. A way
-  round that is in scope and worth reporting.
+- **A page in your own browser reading from Attune's local server.** It can ask, the same as
+  it can ask any program listening on your machine, but it can't see the answer. Changing
+  something is another matter: since 0.2.3 Attune takes changes only from its own window or a
+  program on your PC and refuses everything sent under another site's name, so a way round
+  that IS in scope and worth reporting.
 - **Vulnerabilities in bundled third-party components.** Report those upstream. Tell us too
   if Attune ships a version you can reach, and we'll update it.
 

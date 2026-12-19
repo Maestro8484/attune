@@ -173,8 +173,9 @@ pip install -e .[dev]
 pytest tests -q -rs
 ```
 
-On a clean clone this gives **518 passed, 41 skipped** (measured 2026-12-19 on a fresh clone;
-the automated checks run the same way on every change). The 41 skips
+On a clean clone this gives **518 passed, 41 skipped** (measured 2026-12-19 on a fresh clone with
+the app's own packages installed; the automated checks leave the window library out, so one more
+check is skipped there). The 41 skips
 are all in `test_key_compat.py` and are correct: 40 of those cases exercise a module that lives
 in the author's private research workspace, not in this repository, so they can't run anywhere
 else and skip loudly rather than failing, and the other one is a pair that another case covers.

@@ -26,8 +26,9 @@ the middle, and the neural one takes three ten-second windows at roughly a sixth
 five sixths of the way through. Both skip intros and fade-outs, which describe a song badly,
 and both bound the cost.
 
-You don't have to wait. The scan runs in the background, survives you closing the wizard, and
-resumes if it's interrupted. A progress bar sits along the top of the main window with a
+You don't have to wait. The scan runs in the background and survives you closing the wizard. Closing Attune
+itself stops it; what it finished is kept, and **Rescan library** (Preferences, under Library)
+carries on from where it stopped. A progress bar sits along the top of the main window with a
 **Details** button beside it.
 
 **Start mixing** appears when the scan has finished, not part way through, so on a big
@@ -53,6 +54,8 @@ silently, and they're retried automatically if the thing that was missing turns 
 | Your settings | `%APPDATA%\Attune\settings.json` |
 | The analysed library | a database file, by default in `%APPDATA%\Attune`, named in Preferences under Advanced |
 | Logs | `%APPDATA%\Attune\logs\` |
+| Copies of Plex playlists kept before a delete, a new order or a removal of several songs | `%APPDATA%\Attune\plex-backups\` |
+| Playlist files as they stood before Attune wrote over them | `%APPDATA%\Attune\playlist-backups\` |
 
 `%APPDATA%` is `C:\Users\<you>\AppData\Roaming`. `%LOCALAPPDATA%` is the `Local` folder
 beside it. Paste either into the Explorer address bar to get there.
@@ -76,7 +79,7 @@ you installed a newer version would be rude. Reinstall and it's all still there.
 
 Delete `%APPDATA%\Attune` by hand if you want no trace. Uninstalling never touches your music files.
 
-While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. The contents of the file change but Attune puts its date back the way it was, so a backup or sync that goes by date and size may not pick the change up, and an .sfv or .md5 file kept beside an album will no longer match that song.
+While you use Attune, three things you do yourself write into a song file: a star rating you set goes into that file's tags (so your other players see it; an m4a or wma file keeps its rating inside Attune only), so does anything you change in **Edit Tags**, and **Locate file...** on a missing song saves that file's tags again as it reads them. The contents of the file change but Attune puts its date back the way it was, so a backup or sync that goes by date and size may not pick the change up, and an .sfv or .md5 file kept beside an album will no longer match that song.
 
 If you used the portable zip, delete the folder. The same `%APPDATA%\Attune` note applies.
 
