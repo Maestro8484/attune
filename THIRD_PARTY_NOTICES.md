@@ -23,7 +23,7 @@ python tools/gen_third_party_notices.py --app dist/Attune \
 | [audioread](https://github.com/beetbox/audioread) | 3.1.0 | MIT | analyzer | [LICENSE](licenses/audioread/LICENSE) |
 | [blinker](https://github.com/pallets-eco/blinker/) | 1.9.0 | MIT License | app | [LICENSE.txt](licenses/blinker/LICENSE.txt) |
 | [bottle](http://bottlepy.org/) | 0.13.4 | MIT | app | [LICENSE](licenses/bottle/LICENSE) |
-| [certifi](https://github.com/certifi/python-certifi) | 2026.6.17 | MPL-2.0 | both | [LICENSE](licenses/certifi/LICENSE) |
+| [certifi](https://github.com/certifi/python-certifi) | 2026.10.18 | MPL-2.0 | both | [LICENSE](licenses/certifi/LICENSE) |
 | [cffi](https://github.com/python-cffi/cffi) | 2.1.0 | MIT-0 | both | [LICENSE](licenses/cffi/LICENSE) |
 | [charset-normalizer](https://charset-normalizer.readthedocs.io/) | 3.4.9 | MIT | both | [LICENSE](licenses/charset-normalizer/LICENSE) |
 | [click](https://github.com/pallets/click/) | 8.4.2 | BSD-3-Clause | app | [LICENSE.txt](licenses/click/LICENSE.txt) |
@@ -40,7 +40,7 @@ python tools/gen_third_party_notices.py --app dist/Attune \
 | [librosa](https://librosa.org) | 0.11.0 | ISC | analyzer | [LICENSE.md](licenses/librosa/LICENSE.md) |
 | [llvmlite](http://llvmlite.readthedocs.io) | 0.48.0 | BSD-2-Clause AND Apache-2.0 WITH LLVM-exception | analyzer | [LICENSE](licenses/llvmlite/LICENSE), [LICENSE.thirdparty](licenses/llvmlite/LICENSE.thirdparty) |
 | [MarkupSafe](https://github.com/pallets/markupsafe/) | 3.0.3 | BSD-3-Clause | both | [LICENSE.txt](licenses/markupsafe/LICENSE.txt) |
-| [msgpack](https://msgpack.org/) | 1.2.1 | Apache-2.0 | analyzer | [COPYING](licenses/msgpack/COPYING) |
+| [msgpack](https://msgpack.org/) | 1.2.3 | Apache-2.0 | analyzer | [COPYING](licenses/msgpack/COPYING) |
 | [mutagen](https://mutagen.readthedocs.io) | 1.48.1 | GPL-2.0-or-later | both | [COPYING](licenses/mutagen/COPYING) |
 | [narwhals](https://github.com/narwhals-dev/narwhals) | 2.24.0 | MIT | analyzer | [LICENSE.md](licenses/narwhals/LICENSE.md) |
 | [numba](https://numba.pydata.org) | 0.66.0 | BSD | analyzer | [LICENSE](licenses/numba/LICENSE), [LICENSES.third-party](licenses/numba/LICENSES.third-party) |
@@ -64,9 +64,9 @@ python tools/gen_third_party_notices.py --app dist/Attune \
 | [soxr](https://github.com/dofuuz/python-soxr) | 1.1.0 | LGPL-2.1-or-later | analyzer | [COPYING.LGPL](licenses/soxr/COPYING.LGPL), [LICENSE-PFFFT.txt](licenses/soxr/LICENSE-PFFFT.txt) (+2 more) |
 | [threadpoolctl](https://github.com/joblib/threadpoolctl) | 3.6.0 | BSD-3-Clause | both | [LICENSE](licenses/threadpoolctl/LICENSE) |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 | both | [LICENSE](licenses/typing-extensions/LICENSE) |
-| [urllib3](https://urllib3.readthedocs.io) | 2.7.0 | MIT | both | [LICENSE.txt](licenses/urllib3/LICENSE.txt) |
+| [urllib3](https://urllib3.readthedocs.io) | 2.8.0 | MIT | both | [LICENSE.txt](licenses/urllib3/LICENSE.txt) |
 | [watchdog](https://github.com/gorakhargosh/watchdog) | 6.0.0 | Apache-2.0 | app | [AUTHORS](licenses/watchdog/AUTHORS), [COPYING](licenses/watchdog/COPYING) (+1 more) |
-| [Werkzeug](https://github.com/pallets/werkzeug/) | 3.1.8 | BSD-3-Clause | app | [LICENSE.txt](licenses/werkzeug/LICENSE.txt) |
+| [Werkzeug](https://github.com/pallets/werkzeug/) | 3.1.9 | BSD-3-Clause | app | [LICENSE.txt](licenses/werkzeug/LICENSE.txt) |
 
 
 Two of those labels come straight from the package's own metadata and are narrower than the real terms:
