@@ -76,7 +76,7 @@ you installed a newer version would be rude. Reinstall and it's all still there.
 
 Delete `%APPDATA%\Attune` by hand if you want no trace. Uninstalling never touches your music files.
 
-While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. The contents of the file change but Attune puts its date back the way it was, so a backup or sync that goes by date and size may not pick the change up, and a checksum kept beside an album (an .sfv or .md5 file) will no longer match that song.
+While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. The contents of the file change but Attune puts its date back the way it was, so a backup or sync that goes by date and size may not pick the change up, and an .sfv or .md5 file kept beside an album will no longer match that song.
 
 If you used the portable zip, delete the folder. The same `%APPDATA%\Attune` note applies.
 

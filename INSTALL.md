@@ -173,11 +173,11 @@ pip install -e .[dev]
 pytest tests -q -rs
 ```
 
-On a clean clone this gives **390 passed, 40 skipped** (measured 2026-10-02 by the automated
-checks, which run on a fresh clone of every change). The 40 skips
-are all in `test_key_compat.py` and are correct: those cases exercise a module that lives in
-the author's private research workspace, not in this repository, so they can't run anywhere
-else and skip loudly rather than failing.
+On a clean clone this gives **518 passed, 41 skipped** (measured 2026-12-19 on a fresh clone;
+the automated checks run the same way on every change). The 41 skips
+are all in `test_key_compat.py` and are correct: 40 of those cases exercise a module that lives
+in the author's private research workspace, not in this repository, so they can't run anywhere
+else and skip loudly rather than failing, and the other one is a pair that another case covers.
 
 **You don't need the model to run the tests.** None of them load it.
 

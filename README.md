@@ -363,7 +363,7 @@ tracks. Expect rough edges.
   listening.
 - **A star rating and Edit Tags write into the song file,** so your other players see them.
   Attune puts the file's date back afterwards, so a backup that goes by date may not notice
-  the change, and a checksum kept beside an album will no longer match that file.
+  the change, and an .sfv or .md5 file kept beside an album will no longer match that song.
 - **Your music files have to stay where they are.** Attune stores paths, and playback and
   album art read the file off disk. If a drive is unplugged those tracks won't play, though
   mixing still works.
