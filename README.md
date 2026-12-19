@@ -46,6 +46,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 ## Get it
 
 1. Download **AttuneSetup-0.2.3.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
+   It's a big download, about 450 MB, and it takes about 900 MB of disk once installed.
 2. Run it. It installs for you alone, in your own user folder, so Windows won't ask for an
    administrator password.
 3. Windows will show a blue box saying **"Windows protected your PC"**. Click **More info**,
@@ -55,8 +56,8 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
    publisher. It also won't go away with time, and it comes back on every future version.
    If you'd rather not trust a stranger's executable, the whole source is here and you can
    build it yourself.
-4. There's also a portable zip on the same page if you'd rather not install anything. Unzip
-   it and run `Attune.exe` out of the folder.
+4. There's also a portable zip on the same page (about 520 MB) if you'd rather not install
+   anything. Unzip it and run `Attune.exe` out of the folder.
 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
 
@@ -74,8 +75,9 @@ A window called **Welcome to Attune** opens. Press **Browse...** and pick your m
 folder, **+ Add another** if your music lives in more than one place, then **Scan my music**.
 
 The scan reads your files and listens to each one. This is the slow part and it only happens
-once per track. A big collection takes hours. It runs in the background and picks up where
-it left off.
+once per track: about three seconds a song on my desktop PC (an AMD Ryzen 7 5700G), so close
+to an hour for every 1,000 songs and most of a day for a collection of 20,000. It runs in the
+background and picks up where it left off.
 
 **Start mixing** appears when the scan has finished, not part way through, so on a big
 library that is the end of the wait rather than the middle of it. Press it and Attune picks a
@@ -123,6 +125,9 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 - **Save a playlist file.** `.m3u8`, readable by MusicBee, foobar2000, Plex, anything.
 - **Push a mix into Plex,** and mirror a folder on disk to a Plex playlist that stays in step
   with it.
+- **Change your Plex playlists from Attune.** Once Plex is set up, every audio playlist on
+  your server is listed under **On Plex**, whichever app made it. Open one and reorder, add,
+  remove, rename or delete right there, and each change goes to Plex as you make it.
 - **Repair a library.** Find tracks whose files have moved or gone, and relink them.
 
 <p align="center">
@@ -352,10 +357,13 @@ tracks. Expect rough edges.
   does not, Attune says so at startup and names the download.
 - **The installer isn't code-signed,** so Windows shows a warning on first run and will keep
   showing it on every future version. See [Get it](#get-it).
-- **The first analysis is slow.** Every track has to be listened to. Hours for a large
-  collection, once, in the background.
-- **It's a big download.** Most of it is the model that does the listening. The exact size is
-  on the Releases page.
+- **The first analysis is slow.** Every track has to be listened to: about three seconds a
+  song on my desktop PC, so close to an hour for every 1,000 songs, once, in the background.
+- **It's a big download,** about 450 MB, and about half of that is the model that does the
+  listening.
+- **A star rating and Edit Tags write into the song file,** so your other players see them.
+  Attune puts the file's date back afterwards, so a backup that goes by date may not notice
+  the change, and a checksum kept beside an album will no longer match that file.
 - **Your music files have to stay where they are.** Attune stores paths, and playback and
   album art read the file off disk. If a drive is unplugged those tracks won't play, though
   mixing still works.

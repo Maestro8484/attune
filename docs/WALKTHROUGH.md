@@ -209,13 +209,13 @@ The line beside those buttons says when the last change reached Plex. If Plex tu
 
 A **column sort** is the one change that waits for you, because it rewrites the whole running order at once: the list shows sorted, and **Save this order to Plex** makes it so.
 
-Before a whole-order change or a delete, Attune saves the playlist's songs to a file in a `plex-backups` folder beside its settings, so a list can be made again.
+Before a whole-order change, a delete, or the removal of more than one song at once, Attune saves the playlist's songs to a file in a `plex-backups` folder beside its settings, so you still have the list. Nothing in the window reads that file back in; it is there for you to open.
 
 Changes made in Plexamp or Plex Web show up here too. Attune asks Plex every 30 seconds while the window is open, and when you come back to the window.
 
 Playlists Plex builds from a rule (smart playlists, marked with a lock) open read-only. Change their rule in Plex. A song Plex has that Attune's library doesn't shows greyed, marked **Not in Attune**.
 
-A playlist from your playlist folder works the same way now: drag a song and the file is saved straight away. A column sort there waits for **Save this order**.
+A playlist from your playlist folder works the same way now: drag a song and the file is saved straight away. A column sort there waits for **Save this order**. Saving writes the whole file again with every path in the **Path style** you chose, which matters if another program made the file and wrote its paths differently, so the first save of the day keeps the file as it stood in a `playlist-backups` folder beside Attune's settings.
 
 ---
 

@@ -612,6 +612,16 @@ VENDORED_SOURCE = [
               "transformers project publishes for these checkpoints. embed.py runs only when "
               "someone points Attune at their own Python with torch installed; the attribution "
               "is in the file's own comments. Attune's code around it is MIT."),
+    dict(name="Music Assistant (Sonic Analysis prompt pairs)", license="Apache-2.0",
+         url="https://github.com/music-assistant/server",
+         files=["_internal/attune/src/models/earfeel.json"],
+         marker="Music Assistant's Sonic Analysis provider",
+         note="earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, "
+              "Heat, Voice and Grain), each computed from a pair of short text descriptions. "
+              "The approach and the starting pairs are from Music Assistant's Sonic Analysis "
+              "provider; the file names that source in its own `source` field. The numbers in "
+              "the file were computed on the author's machine and the code that reads it is "
+              "Attune's own, MIT."),
 ]
 
 
@@ -648,6 +658,11 @@ HAND_PLACED = [
          source="https://www.apache.org/licenses/LICENSE-2.0.txt",
          why="Apache-2.0, for the port of Transformers code in src/embed.py. The same text as "
              "the row above, retrieved with it and placed in this folder on 2026-10-02."),
+    dict(slug="music-assistant-sonic-analysis-prompt-pairs", file="LICENSE",
+         retrieved="2026-12-19",
+         source="https://raw.githubusercontent.com/music-assistant/server/dev/LICENSE",
+         why="Apache-2.0, Music Assistant's own copy, for the prompt pairs behind "
+             "src/models/earfeel.json."),
     dict(slug="sqlite", file="PUBLIC-DOMAIN-NOTE.txt", retrieved="2026-09-20",
          source="written by this project, recording https://www.sqlite.org/copyright.html",
          why="SQLite has no licence to reproduce. This is a note saying so, not a licence."),

@@ -17,8 +17,9 @@ music**. Two passes follow.
 already in each file: artist, album, title, genre, year, length. Minutes, not hours.
 
 **Pass two listens.** Every track is decoded and turned into numbers that describe how it
-sounds. This is the slow part. It happens once per track and never again unless the file
-changes.
+sounds. This is the slow part: about three seconds a song on one desktop PC (an AMD Ryzen 7
+5700G), so close to an hour for every 1,000 songs. It happens once per track and never again
+unless the audio in the file changes.
 
 It doesn't listen to the whole track. The acoustic description takes a 90-second window from
 the middle, and the neural one takes three ten-second windows at roughly a sixth, a half and
@@ -75,7 +76,7 @@ you installed a newer version would be rude. Reinstall and it's all still there.
 
 Delete `%APPDATA%\Attune` by hand if you want no trace. Uninstalling never touches your music files.
 
-While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. If you sync or back up your music, those files will show as changed.
+While you use Attune, the only things that write into a song file are the ones you do yourself: a star rating you set goes into that file's tags (so your other players see it), and so does anything you change in **Edit Tags**. The contents of the file change but Attune puts its date back the way it was, so a backup or sync that goes by date and size may not pick the change up, and a checksum kept beside an album (an .sfv or .md5 file) will no longer match that song.
 
 If you used the portable zip, delete the folder. The same `%APPDATA%\Attune` note applies.
 
@@ -96,9 +97,9 @@ your analysed library are never touched by any of it.
   that the folder you picked is the one your music is actually in.
 - **The scan finds files but nothing gets analysed.** Look at the failure list in the scan
   details; it names the reason per file.
-- **Attune doesn't open at all.** If the drive holding its library database is unplugged,
-  Attune stops before its window appears rather than opening onto a library that isn't
-  there. Reconnect the drive and start it again. This is a known rough edge: it
-  should say so on screen and offer to pick another library, and it doesn't yet.
+- **Attune stops at its opening screen and says there is no music library.** The drive
+  holding its library is unplugged, or the folder has moved, and Attune stops there rather
+  than opening onto a library that isn't there. Reconnect the drive and start it again. It
+  doesn't offer to pick another library from that screen yet.
 - **Something else.** Preferences, under Advanced, has the logs. Please open an issue and
   say what you saw.

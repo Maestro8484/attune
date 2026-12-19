@@ -3,7 +3,7 @@
 Short answer: nothing, unless you set up Plex yourself.
 
 Longer answer, with the file and line behind every claim so you can check rather than trust.
-Everything below was read out of the source on 2026-09-21.
+Everything below was read out of the source on 2026-09-21 and checked against it again on 2026-12-19.
 
 ## There is no telemetry
 
@@ -23,7 +23,7 @@ an error message it is testing for, not on a call.
 
 ## The four outbound calls in the app
 
-**1. Your own Plex server.** In `src/export.py`, the `PlexExporter` class and `probe_plex`. The address is whatever you typed into Preferences, under Plex, in the **Server address** field, and nothing goes there until you've set one up. Once you have, Attune asks that server for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up in Attune), and it talks to it again whenever you press **Test connection**, send or mirror a playlist, open or change a playlist under **On Plex**, or set a star rating with **Also send ratings to Plex** ticked. Your Plex key goes in the request header, because that's how Plex authenticates; it goes nowhere else.
+**1. Your own Plex server.** In `src/export.py`, the `PlexExporter` class and `probe_plex`. The address is whatever you typed into Preferences, under Plex, in the **Server address** field, and nothing goes there until you've set one up. Once you have, Attune asks that server for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up in Attune), and it talks to it again whenever you press **Test connection**, send or mirror a playlist, open or change a playlist under **On Plex**, or set a star rating with **Also send ratings to Plex** ticked. With that box ticked, **Read ratings from files** also sends Plex every rating it changes in the library, which replaces the rating Plex held for that song. Your Plex key goes in the request header, because that's how Plex authenticates; it goes nowhere else.
 
 **2. A MusicIP Mixer on this machine.** `_get` in `src/musicip_engine.py`, default
 `http://localhost:10002`. Only reached if you actually have that old program running. It's

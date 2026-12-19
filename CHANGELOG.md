@@ -14,15 +14,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed (2026-12-19)
 
 - **The export panel no longer warns you about a network share you don't have.** With no network folder set, the line under **Path style** used to read like a fault ("Paths will stay local: Attune still needs..."), although the playlist saved and played fine on the PC it was made on. It now says the paths will be this PC's own, which is all you need to play the list here, and where to set a network folder if you want another device to play it.
+- **Removing several songs from a Plex playlist saves the list first.** One song is put back by adding it again, but Ctrl+A then Delete could empty a playlist with nothing kept. Removing more than one song at once now writes the playlist's songs to a file in `plex-backups` first, the same as a delete or a whole-order change, and the window says where the file is.
+- **A playlist file is kept before Attune writes over it.** Saving into a playlist from your playlist folder writes the whole file again, with every path in the **Path style** you chose, and that file may be one another program made. The first save of the day now keeps the file as it stood in `playlist-backups` beside Attune's settings, and the window says where.
+- **A "Save this order" that fails part way says where the copy is.** The order is saved by emptying the playlist on Plex and filling it again, so if Plex stops answering in the middle the playlist is left short. The message now names the file the songs were saved to first.
 
 ### Fixed (2026-12-19, the pages against the program)
 
 - **The privacy page says when Attune talks to your Plex server.** It used to say nothing went there until you pressed a button. Once a server is set up, Attune asks it for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up), and a star rating goes there too while **Also send ratings to Plex** is ticked.
-- **The first-run page says what writes into a song file.** Uninstalling never touches your music, which is what the page meant, but a star rating and **Edit Tags** do write into the file, and the page now says so.
+- **The first-run page says what writes into a song file.** Uninstalling never touches your music, which is what the page meant, but a star rating and **Edit Tags** do write into the file, and the page now says so. It also says that Attune puts the file's date back afterwards, so a backup that goes by date may not notice the change and a checksum kept beside an album will no longer match.
+- **The notices credit Music Assistant** for the prompt pairs behind the five Earfeel directions (Apache-2.0). The source had said so for a while and the notice pages had not.
+- **The "no music library" message stops telling you to open Preferences,** which can't be reached from the screen that shows it.
+- **The README says how big the download is and how long the first scan takes.** About 450 MB for the installer (about 900 MB once installed) and about three seconds a song on my desktop PC, so close to an hour for every 1,000 songs. It used to say only that a big collection takes hours. It also lists the Plex playlist editing, which it had left out.
 - **The engines page and the validation guide match the program.** The Engine field starts on Auto, the two tick boxes are called what the window calls them, and the 79-number descriptor is described as kept in V2 (the page had it as dropped).
 
 ### Security (2026-12-19)
 
+- **A web page can no longer talk Attune into changing anything.** Attune runs a small server on your own PC for its window to talk to, and it used to trust anything that came from the same PC, which includes a page open in your browser. It now refuses a request that changes anything unless it comes from Attune's own window or a program on your PC, and it refuses everything sent under another site's name.
 - **Four of the libraries that come inside the installer were moved to their patched versions** (certifi, urllib3, Werkzeug and msgpack), after their makers published security fixes for the ones 0.2.2 carried.
 
 ### Added (2026-12-18, every Plex playlist editable in the window)
