@@ -3,7 +3,7 @@
    from the walk's report (src/hybrid.py _walk): each song's place in the ranking and its
    fit, every song the walk reached with what happened to it (the field), how each song
    leads into the next, the loudness of each song on the list, which ingredient carried
-   the list, and the verdict: the same facts in a listener's words (TODO.md row 59).
+   the list, and the verdict: the same facts in a listener's words.
    Nothing here is written by a model or guessed by this script; what the server did not
    record is not shown.
 
@@ -22,7 +22,7 @@
                     number; hover for it in words (its place among the songs you own).
      List / Arc     the list as a table, or as an arc: loudness along the sequence, Heat
                     under it, the closeness of each hand-off as the ground.
-     Show the magic the view under Mix in the side list (Joe's name for it): the card and
+     Show the magic the view under Mix in the side list: the card and
                     the sieve, the connections, the hill of every song looked at, what the score is made of,
                     the field, the arc, the runs of this session compared, and "why isn't
                     this song here?". T opens it from a mix.
@@ -101,7 +101,7 @@ const Trace = (() => {
   /* what the list was made to sound like, for a sentence: the verdict's own words */
   const likeOf = t => (t && t.verdict && t.verdict.like) || ((t && t.seeds && t.seeds[0]) ? t.seeds[0].label : 'the seed');
 
-  /* ---- the words for one song's numbers (the rule, TODO.md row 59): its place among the
+  /* ---- the words for one song's numbers (the rule): its place among the
      songs you own, then its fit as a share of what an identical song would score */
   function rankWords(rank, t) {
     if (!rank) return '';
@@ -195,8 +195,8 @@ const Trace = (() => {
     return `<div class="vcard"><div class="hl">${hlHtml(v)}</div>${v.body ? `<p class="body">${esc(v.body)}</p>` : ''}${levers ? `<div class="levers">${levers}</div>` : ''}</div>`;
   }
 
-  /* ---- the fold over a fresh mix (TODO.md row 61, ISSUES.md row 99; Joe 2026-10-06, of
-     three ways shown him: "fold"). One line by default: an arrow, the connections drawn
+  /* ---- the fold over a fresh mix (2026-10-06, chosen from
+     three ways drawn). One line by default: an arrow, the connections drawn
      small, and the headline. Open, the connections drawn large beside the explanation,
      the controls and the sieve. Open or closed is remembered. The list is the hero; the
      card says its one sentence and steps aside. */
@@ -222,7 +222,7 @@ const Trace = (() => {
       `<div class="vright"><div class="vcard vfoldbody">${v.body ? `<p class="body">${esc(v.body)}</p>` : ''}${knobsHtml(t)}${levers ? `<div class="levers">${levers}</div>` : ''}</div>${sieveHtml(t)}</div></div>`;
   }
 
-  /* ---- the knobs in the open fold (TODO.md row 66; Joe 2026-10-06: "if 'only a few songs
+  /* ---- the knobs in the open fold (asked for 2026-10-06: "if 'only a few songs
      (less than 10) sound enough like ___' you point to how to modify that within the
      fold-out section with real time updating the songs based on updated slider or knob
      settings"). The cut-off is a slider tied both ways to the dashed ring in the drawing:
@@ -390,7 +390,7 @@ const Trace = (() => {
     }
   }
 
-  /* ---- the connections (2026-10-06, Joe: "more 'connection' visualizations of
+  /* ---- the connections (2026-10-06, asked for as "more 'connection' visualizations of
      relationships and connections made"): every song the walk looked at, placed by how
      close it sounds to the seed (nearer the middle = closer), a line from the seed to
      each, the cut-off as a
@@ -465,7 +465,7 @@ const Trace = (() => {
     rings += `<circle class="rg reach" r="${fx(g.reach)}" style="stroke-width:${fx(1 * u)}px${after}"/>`;
     if (play) rings += `<circle class="rg walk" r="${R1}" style="--s0:${(R0 / R1).toFixed(3)};--s1:${(g.reach / R1).toFixed(3)};animation-duration:${walkMs}ms;animation-delay:${walkAt}ms"/>`;
     const cutRing = g.cut == null ? '' : `<circle class="rg cut" r="${fx(g.cut)}" style="stroke-width:${fx((mini ? 0.7 : 1.2) * u)}px;stroke-dasharray:${fx(4 * u)} ${fx(3 * u)}"/>`;
-    // the ring can be dragged (TODO.md row 66): a wide invisible band over it takes the
+    // the ring can be dragged: a wide invisible band over it takes the
     // pointer, under the dots so a dot near the ring still answers its own hover
     const cutHit = g.cut == null || mini || play || !opts.knob ? '' : `<circle class="rg cuthit" r="${fx(g.cut)}" style="stroke-width:${fx(14 * u)}px" data-tip="Drag the cut-off ring: nearer the middle asks more of a song, further out lets more in. The list re-mixes as you go."/>`;
     let labels = '';
@@ -993,7 +993,7 @@ const Trace = (() => {
     prevLabels = new Map(labels);
   }
 
-  /* ---- the drawing and the rest of the window, linked (2026-10-06, TODO.md row 63:
+  /* ---- the drawing and the rest of the window, linked (2026-10-06:
      make the implicit explicit). A song pointed at in the list lights its dot and its line
      from the seed in every drawing on screen; a dot pointed at lights its row. The song
      playing glows on the thread, and the stretch of the list already played is drawn solid.
@@ -1117,7 +1117,7 @@ const Trace = (() => {
     const cell = row.querySelector('td.c-title') || row.lastElementChild;   // the widest cell carries the words
     if (cell) cell.dataset.cut = `the cut-off ${pct(t.line)}: below it, filled in`;
   }
-  /* the hand-offs in the list's left edge (TODO.md row 66, round two's proposal 2): a link
+  /* the hand-offs in the list's left edge (round two's proposal 2): a link
      from each song down to the next, thicker where the two sound closer, the weakest one
      marked. The same numbers as the thread in the drawing; only while the list is in play
      order, the same check as the cut-off line */
@@ -1191,8 +1191,8 @@ const Trace = (() => {
     if (id === 'undo') { const b = $('steerReset'); if (b) b.click(); else toast('No votes to clear on this list'); return; }
   }
 
-  /* ---- the reveal: the recorded numbers replayed over the list, five seconds (Joe
-     2026-10-06: "make that longer displayed 5seconds but more 'connection' visualizations
+  /* ---- the reveal: the recorded numbers replayed over the list, five seconds (asked
+     for 2026-10-06: "make that longer displayed 5seconds but more 'connection' visualizations
      of relationships and connections made"). The connections draw themselves in the order
      the code ran: every song scored, the walk out from the seed (each song appears as the
      ring passes its distance), the cut-off, the songs held back, then the list threaded

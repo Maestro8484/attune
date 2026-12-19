@@ -164,7 +164,7 @@ async function pollReload() {
    `songs` is the MIXABLE POOL, and always was. When the library holds MORE than that, the
    difference is tracks analysis never got through, and both numbers get said out loud:
    reporting only the pool is what made a library with 217 unusable tracks read as
-   "21,236 songs, 21,236 analyzed", i.e. perfect (MORNING_REPORT_2026-07-29.md §4.1). */
+   "21,236 songs, 21,236 analyzed", i.e. perfect. */
 function paintStats(s) {
   const failed = s.failed || 0;
   $('sLib').textContent = `Songs: ${fmt(s.songs)} (${fmt(s.analyzed)} analyzed)` +
@@ -288,7 +288,7 @@ function applyEngineDefaults() {
 /* The engine's name and the preset chips say which recipe the library is mixed by. The
    V2 chips set V2's numbers, which on a sound-profile library would not give V2 (the
    scale and the trained head stay), so there they give way to the profile's own. The
-   MusicIP-taught profile (2026-10-06, TODO.md row 62) is never the default: it is on only
+   MusicIP-taught profile (2026-10-06) is never the default: it is on only
    when the app was started with it, so the window names it in the top bar as well, where
    a list that sounds different from yesterday's has its reason in sight. */
 function paintEngineName(s) {
@@ -457,8 +457,8 @@ async function loadCollections() {
   // A collection that is gone (deleted from another window) is forgotten. A list that
   // could not be READ is not the same thing: the chosen collection is kept, so a
   // passing failure never widens the next mix to the full library on its own; a mix
-  // then fails loudly with "no collection called ..." if it really is gone (Codex,
-  // round two).
+  // then fails loudly with "no collection called ..." if it really is gone (found in
+  // review).
   if (listed && curCollection && !COLLECTIONS.some(c => c.id === curCollection)) curCollection = '';
   if (!listed && curCollection) COLLECTIONS = [{ id: curCollection, name: curCollection + ' (list unavailable)', size: 0, missing: 0 }];
   paintCollections();
@@ -494,7 +494,7 @@ function selectCollection(id, { persist = true } = {}) {
   curCollection = id && findCollection(id) ? id : '';
   // Steering votes belong to the pool they were cast in: a liked song is pinned into
   // the list by refine(), so a vote from one collection carried into another could
-  // put a song from outside it on screen (Codex, round one, 2026-09-30). The server
+  // put a song from outside it on screen (found in review, 2026-09-30). The server
   // refuses such a vote too; clearing here keeps the window honest before it asks.
   if (curCollection !== was) { S.liked = []; S.disliked = []; S.likedArtists = []; S.dislikedArtists = []; }
   $('collSel').value = curCollection;
@@ -893,7 +893,7 @@ function renderRows(rows, opts = {}) {
         ? 'No music yet. Open Preferences (the ☰ Preferences button at the top right), '
           + 'choose Library, add the folder your music is in, then press Rescan library.'
         // Files are in the library but none of them reached the mixable pool. Different
-        // problem, different fix, and it has its own view. (Cold Fable audit, 2026-09-20.)
+        // problem, different fix, and it has its own view. (Found in review, 2026-09-20.)
         : !pool
           ? 'Attune has your files but none of them is ready to mix yet. Choose Not '
             + 'Mixable in the sidebar to see the reason for each one.'
@@ -989,7 +989,7 @@ function setHeaderSort() {
 }
 
 /* ------------------------------------------------------ the list as a playlist
-   Asked for 2026-09-22, in his words: the song list should be "a WYSIWYG representation
+   Asked for 2026-09-22: the song list should be "a WYSIWYG representation
    of what it will actually become". So every list that is a playlist carries one bar of
    next steps, and every one of them acts on exactly the rows on screen, in the order on
    screen: Play, Save as new, Save (an opened playlist only), Copy to USB, Export. */
@@ -1177,7 +1177,7 @@ async function saveInPlace(quiet) {
   } catch (e) { toast(e.message, true); }
 }
 
-/* A drag in an opened folder playlist writes the file straight away (Joe 2026-12-18:
+/* A drag in an opened folder playlist writes the file straight away (asked for 2026-12-18:
    changes made in the window "autosave to whateve rplaylist edited"). Held for a moment
    so a run of drags is one write, not ten. */
 let plAutoTimer = 0;
@@ -1493,7 +1493,7 @@ async function loadFacets() {
 
 /* ------------------------------------------------------------------ seed songs
    The songs a mix was built from stay in it whatever refining follows: More or Less
-   Like This, Remove, Block This Artist, a chip undone, a re-mix (Joe, 2026-10-01). They
+   Like This, Remove, Block This Artist, a chip undone, a re-mix (asked for 2026-10-01). They
    head the list in the order they were given; an Adventure's destination ends it. Before
    this only the first seed was held, so steering a Blend dropped every other seed and
    steering an Adventure dropped its destination. */
@@ -1652,10 +1652,10 @@ function noteStop(stop) {
   }
 }
 
-/* Blend: 2+ selected rows -> a mix that sounds like ALL of them (ruling A1, an
+/* Blend: 2+ selected rows -> a mix that sounds like ALL of them (an
    acoustic blend against the seeds' shared center). The server reports `cohesion`
    (how alike the seeds themselves are); a low number is surfaced instead of
-   silently serving a stretch (ruling A4; threshold provisional pending ears). */
+   silently serving a stretch (threshold provisional, pending a listening test). */
 /* Ceiling on how many tracks can seed one blend. This is not tidiness: the blend ranks
    against the seeds' shared centre, and the centre of a very large set converges on the
    library average, which is the "everything sounds the same" failure LAW 1 exists to
@@ -1711,7 +1711,7 @@ async function blendFrom(seedIds, sourceLabel) {
    falls back to everything still TO COME (q from the current position), not the whole
    queue, because blending tracks already played reruns the evening.
    The result opens as a mix and never overwrites the queue: a playlist here is a
-   capture in time (ruling C4), so nothing destructive happens behind the operator. */
+   capture in time, so nothing destructive happens behind the operator. */
 function blendFromQueue() {
   const sel = selectedIds();
   const useSel = sel.length >= 2;
@@ -1724,7 +1724,7 @@ function blendFromQueue() {
 }
 
 /* Adventure: exactly two selected rows -> an ordered walk FROM the first TO the
-   last (row order), endpoints included (ruling A1; the Sonic Adventure shape on
+   last (row order), endpoints included (the Sonic Adventure shape on
    our own vectors). */
 function doAdventure(seedIds) {
   return mixStep('Adventure', () => adventureFrom(seedIds));
@@ -1898,8 +1898,8 @@ async function restoreLastMix(saved) {
 }
 
 /* ------------------------------------------------------------------ diagnostics
-   Read-only viewer for the server's log files -- audit item 9's "first slice"
-   (structured logging), client half. The server contract is fixed and owned by a
+   Read-only viewer for the server's log files -- the "first slice"
+   of structured logging, client half. The server contract is fixed and owned by a
    parallel stream (Stream C), not this file:
      GET /api/diag/logs                       -> {dir, files:[{name,size,mtime}, ...]} newest first
      GET /api/diag/logs/tail?name=&lines=      -> {name, lines:[...], truncated}
@@ -2020,8 +2020,8 @@ async function showNowPlaying() {
   if (typeof Trace !== 'undefined') Trace.paint();
 }
 
-/* Show the magic (2026-10-05, TODO.md row 59): the account of the mix on screen as a
-   page of its own, under Mix in the side list. Joe's name for it; the code calls the
+/* Show the magic (2026-10-05): the account of the mix on screen as a
+   page of its own, under Mix in the side list. That is its name in the window; the code calls the
    account the trace. Everything that sat in the drawer under the list lives here now:
    the verdict in words over the sieve, the hill of every song looked at, what the score
    is made of, the field, the arc, the runs compared, and why a song is not here. The
@@ -2126,7 +2126,7 @@ async function showPlaylist(name) {
 
 /* The tracks your library holds that analysis never got through. They are in no mix, no
    facet, no folder and no other view -- before this there was no screen anywhere that
-   admitted they existed (MORNING_REPORT_2026-07-29.md §4.1). Rows come back with i = -1
+   admitted they existed. Rows come back with i = -1
    because they have no pool index: nothing to play, nothing to mix from, nothing to
    select, which every row handler already understands from the playlist view's
    not-found rows. The reason sits in the Status column, the full path in the row tooltip. */
@@ -2198,9 +2198,9 @@ async function loadPlaylists() {
 }
 
 /* ------------------------------------------------------------------ playlists on Plex
-   TODO.md row 71, Joe 2026-12-18: "ensure attune can edit all playlists on plex and
-   vis-versa", and on the design, that a change made in this window must "autosave to
-   whateve rplaylist edited in the attune window". So a Plex playlist has no Save step:
+   Built 2026-12-18. Every audio playlist on the Plex server can be edited here, and a
+   change made in this window saves itself to that playlist. So a Plex playlist has no
+   Save step:
    every drag, removal, addition, rename and delete is one call to web/plexlists.py, which
    changes the playlist on the server at once and answers with the playlist read back off
    it. The window never keeps its own copy, and asks every 30 seconds whether any playlist
@@ -2486,7 +2486,7 @@ async function setLoved(i, loved) {
    libverify.py has run this pass since S13, but nothing in the window ever started it, so
    `filestate` stayed empty on the operator's real library: the view sat at 0, which reads
    as "all your files are there" and was actually "nobody looked" -- while 22 tracks in the
-   live pool pointed at audio that is gone (MORNING_REPORT_2026-07-29.md §4.2). Ruled
+   live pool pointed at audio that is gone. Decided
    2026-07-29: surface it here, and do NOT change what the pool contains (mix semantics,
    LAW 1). Reads only: os.stat per track, nothing moved, deleted or re-tagged. */
 let verifyTimer = 0;
@@ -2573,7 +2573,7 @@ async function deleteTracks(ids) {
 /* ------------------------------------------------------------------ export */
 /* One sentence for "some or all of these paths could not be rewritten", used by BOTH export
    buttons. The server hands back local paths rather than refusing the whole export or
-   inventing a root (ruling (a), MORNING_REPORT §5.1) -- so the export succeeding is not the
+   inventing a root -- so the export succeeding is not the
    whole story, and this is the part the operator has to see. */
 function fallbackNote(rep) {
   if (!rep || !rep.fallback) return '';
@@ -2610,12 +2610,12 @@ async function exportSaveDir() {
 /* Fetched, not navigated to. A plain `window.location = url` download cannot read a
    response header, so the server's X-Attune-Export-Fallback* report was invisible here and
    this button quietly handed over local paths while the Save-to-folder button beside it
-   said what happened (MORNING_REPORT §5.2). Same fetch-then-blob shape app.py's own /mix
+   said what happened. Same fetch-then-blob shape app.py's own /mix
    page already uses. */
 async function exportDownload() {
   // The rows on screen, in screen order (a selection narrows them, as for every button in
   // this panel). The seed only names the file. Before 2026-09-22 this re-ran the mix on
-  // the server, so a re-ordered or edited mix downloaded as the original (ISSUES row 72).
+  // the server, so a re-ordered or edited mix downloaded as the original.
   const ids = currentExportIds();
   if (!ids.length) return toast('Nothing to export', true);
   const seed = (S.view === 'mix' && S.seed != null) ? S.seed : ids[0];
@@ -2651,7 +2651,7 @@ async function exportDownload() {
   }
 }
 async function exportPlex() {
-  // Same rule as exportDownload: the list as shown, in order (ISSUES row 72).
+  // Same rule as exportDownload: the list as shown, in order.
   const ids = currentExportIds();
   if (!ids.length) return toast('Nothing to export', true);
   const isMix = S.view === 'mix' && S.seed != null;
@@ -2934,7 +2934,7 @@ async function remixWithFilters(msg) {
   // A Blend and an Adventure always go through refine(), which rebuilds them as what
   // they are; only a plain mix with no votes re-runs the ordinary mix. Steering is V2
   // only, so a Blend or Adventure reopened under another engine is filtered as a plain
-  // mix rather than not at all (cold reader, 2026-10-01).
+  // mix rather than not at all (found in review, 2026-10-01).
   if (S.kind !== 'mix' && S.stats && S.stats.engine !== 'v2') S.kind = 'mix';
   if (S.kind !== 'mix' || S.liked.length || S.disliked.length ||
       S.likedArtists.length || S.dislikedArtists.length) {
@@ -3587,7 +3587,7 @@ function bindEvents() {
   };
   pop('btnOptions', 'optionsPanel'); pop('btnExport', 'exportPanel');
   // What the paths in the exported playlist will actually say, before you press anything.
-  // Attune never guesses a root (ruling (a), MORNING_REPORT §5.1): if one is missing, the
+  // Attune never guesses a root: if one is missing, the
   // export keeps LOCAL paths, and this line has to say so up front -- and name Preferences,
   // which is where the roots live now. It used to read "Not configured in .env", which was
   // the wrong place and said nothing about what would happen.
@@ -3618,6 +3618,15 @@ function bindEvents() {
           + `sit under your library folder, so ${fmt(cov.total - cov.ok)} will keep local `
           + `paths. Check the path in Preferences, Playlists and export.`
         : 'Paths will read: ' + tail;
+    } else if (flavor === 'unc' && !r.unc) {
+      // No network folder has ever been set: the ordinary case for someone whose music
+      // lives on this PC and nowhere else. The playlist still writes and still plays
+      // here, so this says so plainly and is not coloured as a fault. A half-finished
+      // setup (the branch below) keeps the warning.
+      el.className = 'hint';
+      el.textContent = `Paths will be this PC's own, which is all you need to play the `
+        + `list here. To play it from another device on your network, set the network `
+        + `folder in Preferences, Playlists and export.`;
     } else {
       el.className = 'hint warn';
       el.textContent = `Paths will stay local: Attune still needs ${missing.join(' and ')}. `

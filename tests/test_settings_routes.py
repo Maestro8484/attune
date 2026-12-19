@@ -262,3 +262,16 @@ def test_a_stored_learned_engine_does_not_jam_every_save(client):
                     environ_base=LOCAL)
     assert r.status_code == 200, f"an ordinary save failed: {r.get_data(as_text=True)}"
     assert _stored(client)["engine"] == "auto"
+
+
+# --------------------------------------------------------------- which version is this
+
+def test_settings_say_which_version_this_is(client):
+    """Preferences shows the version in its header and reads it from here. It is the
+    VERSION file's one line, the same number the installer carries (ISSUES.md row 31)."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "VERSION"), encoding="utf-8") as fh:
+        want = fh.read().strip()
+    assert want, "the VERSION file is empty"
+    got = client.get("/api/settings", environ_base=LOCAL).get_json()
+    assert got["version"] == want

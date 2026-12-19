@@ -34,6 +34,18 @@ from flask import (Flask, Response, jsonify, redirect, render_template_string,
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), "src")
 
+
+def app_version():
+    """Which version of Attune this is, read from the VERSION file at the root of the
+    attune tree: the same one-line file the installer and the release tool read. The
+    desktop build copies it in beside web/ (desktop/build.py GUI_DATA). A copy that has
+    lost the file says "unknown" and still starts."""
+    try:
+        with open(os.path.join(os.path.dirname(HERE), "VERSION"), encoding="utf-8") as fh:
+            return fh.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
 # weights exposed as sliders in the UI (a subset of HybridEngine's full weight dict --
 # "key" stays fixed at its configured/default value, not user-tunable here). V2-only.
 SLIDER_KEYS = ("clap", "lib", "genre", "bpm", "era", "loud")
@@ -824,9 +836,9 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                 "fusion": getattr(eng, "fusion", "raw"),
                 "space": getattr(eng, "clap_space", "raw"), "terms": terms}
 
-    # The verdict (2026-10-05, TODO.md row 59). Joe, on the mix header: "41 of 100 fit
-    # the line (what line?) of 0.54 (what the fuck is 0.54 'mean' to the avg human seeing
-    # that?) and even worse is 'the first.... song... at 0.539' - that makes no sense".
+    # The verdict (2026-10-05). The mix header used to read "41 of 100 fit the line of
+    # 0.54" and "the first song at 0.539", which told a listener nothing about what the
+    # line is or what the number means.
     # The same facts in a listener's words, three parts in this order: what the number
     # means (a count of songs you own, or a share of a twin's score), what it did to the
     # list, which control changes it. Every number stays in the trace; this only words it,
@@ -2329,6 +2341,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     def get_settings():
         s = cfgmod.load()
         return jsonify(settings=_public_settings(s), path=cfgmod.settings_path(),
+                       version=app_version(),
                        restart_keys=sorted(cfgmod.RESTART_KEYS),
                        env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
 

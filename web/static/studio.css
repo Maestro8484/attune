@@ -213,7 +213,7 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
 #profilePill { cursor:pointer; white-space:nowrap; font-size:11px; padding-left:7px; padding-right:7px; color:var(--accent); border-color:color-mix(in srgb, var(--accent) 50%, transparent); }
 #toolbar:has(#profilePill:not([hidden])) { gap:7px; }
 /* the reason sentence takes its own row under the view bar, so the view title and the
-   buttons keep their width (Codex, round two: the title was squeezed to one letter) */
+   buttons keep their width (found in review: the title was squeezed to one letter) */
 .viewBar { flex-wrap:wrap; }
 #mixStop.stopline { flex-basis:100%; order:99; white-space:normal; padding-top:2px; }
 #mixStop.short { color:var(--accent); }
@@ -534,7 +534,7 @@ thead th.c-title { width:22%; }   /* on the header only: a cell width would outv
 .c-genre { width:130px; color:var(--muted); }
 .c-rating { width:92px; }
 .c-plays { width:56px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
-/* Three states, and the colour carries the distinction Joe asked for: Pending is
+/* Three states, and the colour carries the distinction that was asked for: Pending is
    amber because it needs patience, Unanalyzable is red because it needs attention.
    `.no` still means exactly what it always meant, "not analyzed", so anything that
    already keyed on it is unaffected; `.bad` is the new, narrower one. */
@@ -695,6 +695,7 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
    the profile folder. One line, clipped: Advanced shows the whole path, and the tooltip
    carries it here. */
 #prefsPath { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#appVersion { flex:none; white-space:nowrap; }
 .modalHead .x { margin-left:auto; background:none; border:0; color:var(--muted);
   font-size:16px; cursor:pointer; padding:2px 6px; border-radius:6px; }
 .modalHead .x:hover { color:var(--fg); background:var(--hover); }
@@ -714,8 +715,8 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
 .tabs button.on { color:var(--fg); border-bottom-color:var(--accent); }
 .tabpage[hidden] { display:none; }
 .tabpage { display:flex; flex-direction:column; gap:10px; }
-/* ---------- Preferences: eight sections, left nav + right fields (CONTRACT_CONNECT_
-   2026-09-20 §I). This lives INSIDE .modalBody as its one child, so no other modal
+/* ---------- Preferences: eight sections, left nav + right fields.
+   This lives INSIDE .modalBody as its one child, so no other modal
    (tag editor, first-run wizard, folder picker) is affected by the wider layout. */
 #prefsWrap .modal { width:840px; }
 .prefsSplit { display:flex; align-items:flex-start; gap:0; min-width:0; }
@@ -1016,7 +1017,7 @@ html[data-theme="attune"] #wave {
 .viewToggle button.on { background:var(--sel); color:var(--accent); border-color:var(--accent); }
 /* grid-auto-rows:max-content is load-bearing. .acard is overflow:hidden, which makes its
    minimum row size 0, and this grid has a fixed height (inset:0), so auto rows only share
-   out the container's own height: 274 rows came out 2px each (ISSUES.md row 67). */
+   out the container's own height: 274 rows came out 2px each. */
 .albumgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
   grid-auto-rows:max-content; gap:12px; padding:12px; align-content:start; overflow:auto; position:absolute; inset:0; }
 .acard { cursor:pointer; border-radius:8px; overflow:hidden; background:var(--panel2);
@@ -1101,7 +1102,7 @@ html[data-theme="bee"] ::-webkit-scrollbar-thumb { background:#3a3f47; border-ra
 html[data-theme="bee"] ::-webkit-scrollbar-thumb:hover { background:#4a505a; }
 
 /* =====================================================================================
-   GUI Flow Audit, 2026-09-22: Joe's marks on the published audit page, built.
+   Window review, 2026-09-22, built.
    Everything below is layout and look. Nothing here changes what a mix contains.
    ===================================================================================== */
 
@@ -1230,7 +1231,7 @@ html[data-theme="attune"] .transport .deck button.play { color:#1a1204; text-sha
 .barRight .heart { font-size:19px; }
 .stars i { font-style:normal; display:inline-block; padding:0 1px; cursor:pointer;
   transition:color .08s, text-shadow .08s; }
-/* Nothing grows on hover. Joe, 2026-09-28: "the resizing upon hover-over needs to be
+/* Nothing grows on hover. Asked for 2026-09-28: "the resizing upon hover-over needs to be
    fixed (stopped)". Stars, the heart and album cards used to scale or lift; now they
    only change colour. */
 .stars i:hover { color:var(--star);
@@ -1287,7 +1288,7 @@ body:not(.inLibrary) .viewBar .viewToggle { display:none; }
 #plList li.plFolder b { margin-left:4px; }
 #plList li.plChild { padding-left:22px; }
 
-/* On Plex (TODO.md row 71): the count beside each name, the lock look of a playlist Plex
+/* On Plex: the count beside each name, the lock look of a playlist Plex
    builds from a rule, the name a drag of songs is over, and the "saved to Plex" line. */
 /* Two long lists in one pane: the heading between them keeps its height (the way #tree
    does, above) and the folder list and the Plex list share what is left evenly, each
@@ -1475,7 +1476,7 @@ html[data-theme="attune"] .viewBar #listTools button.lPrimary,
 html[data-theme="attune"] .saveNewBox button.lPrimary { color:#1a1204; }
 
 
-/* ---- the funnel (2026-10-05, TODO.md row 58): the numbers of the run above the list ---- */
+/* ---- the funnel (2026-10-05): the numbers of the run above the list ---- */
 #mixStop.tstrip { gap:0; align-items:stretch; padding-top:4px; }
 .ftile { display:flex; flex-direction:column; justify-content:center; background:none;
   border:1px solid transparent; border-radius:6px; padding:3px 10px 3px 8px; min-width:92px;
@@ -1570,7 +1571,7 @@ html[data-theme="attune"] .saveNewBox button.lPrimary { color:#1a1204; }
 .wcard .r { font-size:12px; color:var(--muted); } .wcard .r b { color:var(--fg); font-weight:500; }
 
 
-/* ---- the verdict card and the sieve (2026-10-05, TODO.md row 59): the numbers of the
+/* ---- the verdict card and the sieve (2026-10-05): the numbers of the
    run in a listener's words over the list, and as bars sized by count. One accent: the
    deciding number in the headline and the deciding bar. Everything else grey. ---- */
 #mixStop.tstrip { display:block; padding:6px 0 4px; }
@@ -1606,7 +1607,7 @@ html[data-theme="attune"] .saveNewBox button.lPrimary { color:#1a1204; }
 .sieve.r .sv .bar { height:16px; } .sieve.r .sv .c { font-size:11.5px; } .sieve.r .sv .bar .lbl { font-size:11px; }
 .flash { outline:2px solid var(--accent); outline-offset:2px; transition:outline-color 1.6s; }
 
-/* ---- the fold (2026-10-06, TODO.md row 61, Joe: "fold"): the mix list is the hero; the
+/* ---- the fold (2026-10-06): the mix list is the hero; the
    card is one line until opened. trace.js strip(), foldHtml(). ---- */
 #mixStop.tstrip.fold { padding:2px 0 0; container-type:inline-size; }
 .vline { display:flex; align-items:center; gap:4px 8px; min-height:30px; padding:0 10px 0 4px; }
@@ -1690,7 +1691,7 @@ html[data-theme="attune"] .saveNewBox button.lPrimary { color:#1a1204; }
 .cst.play.held .nd.d { stroke-width:calc(3px * 400 / var(--cst-size, 300)); }
 @keyframes cstIn { from { opacity:0; transform:scale(.15); } to { opacity:1; transform:none; } }
 
-/* the drawing linked to the window (TODO.md row 63): a song pointed at in the list, its dot
+/* the drawing linked to the window: a song pointed at in the list, its dot
    pointed at, the song playing on the thread, the lever's preview ring, the list's own
    cut-off line */
 .cst.one :is(.nd, .lk):not(.me) { opacity:.16; }
@@ -1803,7 +1804,7 @@ tbody tr.isnew td.c-pos::before { content:"+ "; color:var(--accent); font-weight
 .rpop .sieve { padding:0; }
 @media (prefers-reduced-motion: reduce) { .sv .bar, .reveal, .rpop { transition:none !important; } #tree li[data-view="magic"].lit, .vorb.lit, .rcap.in { animation:none; } }
 
-/* the knobs in the open fold, and the pointer to them on the closed line (TODO.md row 66):
+/* the knobs in the open fold, and the pointer to them on the closed line:
    the cut-off is a slider tied both ways to the dashed ring in the drawing, beside the
    count it moves; under it the two other settings that change the list's length */
 .vknob { flex:0 0 auto; font:600 11.5px/1 inherit; font-family:inherit; padding:4px 9px; border-radius:99px; cursor:pointer; white-space:nowrap;

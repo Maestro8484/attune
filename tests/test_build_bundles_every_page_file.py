@@ -43,3 +43,37 @@ def test_every_web_module_is_bundled():
     assert web, "found no modules under web/"
     missing = [f for f in web if f not in have]
     assert not missing, f"under web/ but not in desktop/build.py GUI_DATA: {missing}"
+
+
+def test_the_version_file_is_bundled_and_the_window_shows_it():
+    """The window and /api/boot read the VERSION file. Left off the build's list, the
+    built app would say "unknown" where a bug report needs a number (ISSUES.md row 31)."""
+    assert "VERSION" in _gui_data(), "VERSION is not in desktop/build.py GUI_DATA"
+    html = open(os.path.join(ROOT, "web", "static", "studio.html"), encoding="utf-8").read()
+    js = open(os.path.join(ROOT, "web", "static", "prefs.js"), encoding="utf-8").read()
+    assert 'id="appVersion"' in html, "Preferences has nowhere to show the version"
+    assert "j.version" in js, "prefs.js never fills the version in"
+
+
+def test_boot_says_which_version_this_is():
+    """/api/boot is what a clean-PC proof reads, so it names the version too."""
+    import json
+    import sys
+    import pytest
+    pytest.importorskip("webview", reason="the desktop shell needs pywebview")
+    desktop = os.path.join(ROOT, "desktop")
+    sys.path.insert(0, desktop)
+    try:
+        import app_desktop
+    finally:
+        sys.path.remove(desktop)
+    sent = {}
+    body = app_desktop._BootGate()(
+        {"PATH_INFO": "/api/boot"},
+        lambda status, headers: sent.update(status=status))
+    answer = json.loads(b"".join(body).decode("utf-8"))
+    with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as fh:
+        want = fh.read().strip()
+    assert sent["status"].startswith("200")
+    assert answer["version"] == want
+    assert answer["ready"] is False

@@ -57,6 +57,17 @@ def _base_dir():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _app_version():
+    """Which version of Attune this is, from the VERSION file at the root of the attune
+    tree (bundled by desktop/build.py). Same file and same answer as web/app.py's
+    app_version(); read here too because /api/boot answers before that module loads."""
+    try:
+        with open(os.path.join(_base_dir(), "VERSION"), encoding="utf-8") as fh:
+            return fh.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
 def _home_dir():
     """Folder the program lives in (next to the .exe when frozen)."""
     if getattr(sys, "frozen", False):
@@ -365,7 +376,8 @@ class _BootGate:
         path = environ.get("PATH_INFO", "")
         if path == "/api/boot":
             payload = {"ready": self.real is not None,
-                       "phase": self.phase, "error": self.error}
+                       "phase": self.phase, "error": self.error,
+                       "version": _app_version()}
             return self._text(start_response, json.dumps(payload), "application/json")
         if self.real is not None:
             return self.real(environ, start_response)

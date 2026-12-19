@@ -209,14 +209,14 @@ FIT_LINE_MUSICIP = 0.30        # the MusicIP profile: where the fit stops predic
 # 2 or 3 of 50 after one vote (ISSUES.md row 97). Re-placed 2026-10-05 BY EAR (LAW 1): a
 # steered Sandstorm list (one Less Like This) was staged as four playlists at 0.79, 0.74 and
 # 0.70 and the ten songs just below 0.70, down to 0.668 (audit-collections/listening-set,
-# TODO.md row 56). Joe's words, one per list: "steer below 070 - all good, steer_line_070 -
-# all good, steer_line_074 - all pretty good, steer_line_079 - all good really". Every song
-# he heard sat at 0.668 or above and every one sounded like the seed, so the line sits just
+# one list per line). The verdict by ear, one per list: "steer below 070 - all good,
+# steer_line_070 - all good, steer_line_074 - all pretty good, steer_line_079 - all good
+# really". Every song heard sat at 0.668 or above and every one sounded like the seed, so the line sits just
 # under the lowest song heard. Nothing below 0.668 was heard; the line does not go lower on
 # this evidence. One seed, one vote: a second seed's ear test would make it firmer.
 CLAP_LINE_TRAINED = 0.66       # the CLAP-only walks on trained-weight fingerprints
 
-# The floor under the line (2026-10-02, Joe: "the recipe shall always produce results").
+# The floor under the line (2026-10-02: "the recipe shall always produce results").
 # With a line on, a walk still takes at least this share of the count asked for, best
 # first, and reports which of them sit past the line, so the window can mark them instead
 # of showing nothing. The line still decides where "fits" ends; the floor decides that a

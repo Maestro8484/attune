@@ -1,9 +1,7 @@
-"""Every audio playlist on Plex, opened and edited from Attune's window (TODO.md row 71).
+"""Every audio playlist on Plex, opened and edited from Attune's window (2026-12-18).
 
-Asked for by Joe, 2026-12-18: "ensure attune can edit all playlists on plex and
-vis-versa", then, on the design: "especailly the puch/sync from changes made locally/on PC
-in Attune reflect/autosave to whateve rplaylist edited in the attune window (nearly all
-playlist editing occurs, is conducted on PC, not via the plexamp or plex interface)".
+Nearly all playlist editing happens on the PC, in Attune's window, so a change made there
+saves itself to the playlist on Plex, and a change made in Plexamp or Plex shows up here.
 
 So there is no Save step for a Plex playlist. Each edit in the window is one call here,
 the call changes the playlist on the server at once, and the answer is the playlist READ

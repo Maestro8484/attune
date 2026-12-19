@@ -16,7 +16,7 @@ const Prefs = (() => {
   let scanTimer = 0;
   let tagI = null;
   let tagOld = null;     // the tags as read when the editor opened: what Undo writes back
-  // Plex connection (CONTRACT_CONNECT_2026-09-20 §E, §H, §I). The key field is always
+  // Plex connection. The key field is always
   // blank when the modal opens -- GET /api/settings never returns it -- so `dirty`
   // is the only way save() can tell "typed a new key" apart from "left it alone",
   // which matters because sending a blank one would wipe the saved key (§H).
@@ -86,6 +86,9 @@ const Prefs = (() => {
     paintLcdGrid();
     jget('/api/settings').then(j => {
       serverSettings = j.settings;
+      // Which version this is, in the header of every section: the first thing a bug
+      // report needs, and until 0.2.3 the window never said it.
+      if ($('appVersion')) $('appVersion').textContent = j.version ? 'Attune ' + j.version : '';
       $('prefsPath').textContent = j.path;
       $('prefsPath').title = j.path;   // the header clips it to one line; Advanced shows it whole
       // Same value, shown a second time inside the Advanced section itself (contract
@@ -156,7 +159,7 @@ const Prefs = (() => {
 
   /* --------------------------------------------------------- Playlists and export
      Name-pattern live preview + validation, and the path-flavor parent/child
-     enabling. All three CONTRACT_CONNECT_2026-09-20 §G/§I. */
+     enabling. */
   const NAME_ILLEGAL_RE = /[<>:"/\\|?*\x00-\x1f]/g;
   // A fixed, recognizable example track — not read from anywhere, just something a
   // person can tell is a preview and not a real result.
@@ -223,7 +226,7 @@ const Prefs = (() => {
 
   /* ------------------------------------------------------------------------ Plex
      Test connection, forget, and the mirror fields that only turn on once a library
-     is picked. CONTRACT_CONNECT_2026-09-20 §E/§I. */
+     is picked. */
   // Kept in step with src/export.py's valid_plex_url, which is the one that decides.
   // A hint that reddens a field the server then accepts is worse than no hint: it makes
   // a person retype something that was already right. So an IPv6 literal in brackets
@@ -356,7 +359,7 @@ const Prefs = (() => {
 
   /* A .env file next to the app outranks these fields by design, and nothing used to say
      so: you could edit a root here, save it, restart, and find the old value back, with no
-     explanation anywhere (MORNING_REPORT_2026-07-29.md §5.2). The server reports which keys
+     explanation anywhere. The server reports which keys
      a .env is currently shadowing (GET /api/settings -> env_overrides); this says it on the
      field itself and shows the value actually in force. */
   const ENV_NOTE = { local_library_root: ['envLocalRoot', 'prefLocalRoot'],
@@ -567,7 +570,7 @@ const Prefs = (() => {
         toast('Scan: ' + st.error, true);
         // The raw error is a line for the scan log, not for someone meeting this app for
         // the first time: it reads "embed failed (rc=1) — see log tail". Say what to
-        // press. (Cold Fable audit, 2026-09-20.)
+        // press. (Found in review, 2026-09-20.)
         if (wizLive) wizStop('Attune could not finish reading your music. Open ' +
                              'Preferences, choose Library, and press Rescan library to ' +
                              'try again — it picks up where this left off.', true);
@@ -821,7 +824,7 @@ const Prefs = (() => {
      stage happily adds them all, every analysis fails, the scan still exits clean, and
      the reload comes back having loaded nothing. Saying "your library is loaded" there,
      over a list reading "Nothing here", is the quiet wrong answer this whole stream
-     exists to remove. Both cold auditors found it independently, 2026-09-20. */
+     exists to remove. Found twice in review, 2026-09-20. */
   function wizReady(pool) {
     wizLive = false;
     $('wizFill').style.width = '100%';
@@ -1008,7 +1011,7 @@ const Prefs = (() => {
   }
 
   /* ---------------------------------------------------------------- tag editor
-     Every field a modern player edits (2026-10-02, TODO.md row 52). The list of fields is
+     Every field a modern player edits (2026-10-02). The list of fields is
      the server's (tagfile.FIELDS, sent by GET /api/track/tags), so the grid is built here
      from that answer. A field that held several values (two genres, say) shows them joined
      with "; " and says so under the box; typing "; " keeps them several. */
@@ -1359,7 +1362,7 @@ const Prefs = (() => {
     $('fsX').onclick = () => fsClose(null);
     $('fsWrap').addEventListener('mousedown', e => { if (e.target === $('fsWrap')) fsClose(null); });
     // section nav (was a horizontal tab strip, #prefTabs; same click-to-switch
-    // idiom, now a vertical list of eight, #prefNav — CONTRACT_CONNECT_2026-09-20 §I)
+    // idiom, now a vertical list of eight, #prefNav)
     $('prefNav').addEventListener('click', e => {
       const b = e.target.closest('button[data-tab]'); if (!b) return;
       $('prefNav').querySelectorAll('button').forEach(x =>

@@ -86,6 +86,9 @@ def analyzer_dir(dist):
 # here — PyInstaller cannot see importlib-by-path loads, and a missing static file
 # 404s at runtime (that exact gap shipped a dead UI once already).
 GUI_DATA = [
+    # The one-line version file. web/app.py and the desktop shell read it so the window
+    # and /api/boot can say which version this is (ISSUES.md row 31).
+    ("VERSION",                "attune"),
     ("web/app.py",             "attune/web"),
     ("web/studio.py",          "attune/web"),
     # backend modules app.py pulls in by file path
@@ -200,7 +203,7 @@ FFBIN = [
 
 
 # The exe's own icon, the one every shortcut and the taskbar show. Without it PyInstaller
-# stamps its stock floppy-and-feather, which is what Joe saw on 2026-10-05. The .ico is
+# stamps its stock floppy-and-feather, which is what showed on 2026-10-05. The .ico is
 # rendered from attune-icon.svg by installer/make_icon.py, five sizes.
 ICON = os.path.join(HERE, "installer", "attune.ico")
 

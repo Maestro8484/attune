@@ -1,5 +1,5 @@
 /* Attune hover help: every control, knob, setting and readout says what it does when the
-   pointer rests on it. Asked for on 2026-09-22 in his words: "ALL buttons or knobs or
+   pointer rests on it. Asked for on 2026-09-22: "ALL buttons or knobs or
    even settings - any item that displays 'something' needs to have a hover popup with
    info of what that item does".
 

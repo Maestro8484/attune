@@ -1,5 +1,5 @@
 /* Undo and redo for the changes a listener makes while building and refining a mix.
-   Asked for on 2026-10-01, in his words: undo "the action of selecting more like this
+   Asked for on 2026-10-01: undo "the action of selecting more like this
    artist/song or block this artist and any other actions through the right-click menu".
 
    The standard answer is the command pattern behind every editor's Edit menu: each step

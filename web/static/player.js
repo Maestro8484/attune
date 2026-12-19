@@ -411,7 +411,7 @@ const Player = (() => {
     // ONE occurrence per requested id (never the playing entry) -- not every occurrence.
     // P.pos is adjusted POSITIONALLY (count what was removed ahead of it), never by
     // re-deriving via indexOf(value): with duplicates, indexOf always lands on the
-    // FIRST occurrence, which desyncs playback onto the wrong slot (audit item 12).
+    // FIRST occurrence, which desyncs playback onto the wrong slot.
     P.q = P.q.filter((x, k) => {
       if (k === P.pos) return true;
       if (set.has(x) && !removedOnce.has(x)) {

@@ -109,7 +109,7 @@ def _split_genres(g):
 # second was doing the work of two completely different situations: a song Attune has
 # not reached yet, and a song Attune tried and cannot use. They looked identical, so the
 # list could not separate what needs patience from what needs attention. These are the
-# three words Joe asked for, in his words rather than the code's.
+# three words that were asked for, a listener's words rather than the code's.
 #
 # No new column and no new query. `features.error` and `features.vec` have always
 # carried the distinction; only the collapsed two-state answer was ever read out of

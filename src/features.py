@@ -83,7 +83,7 @@ _FFMPEG_FORMATS = {".m4a", ".aac", ".wma", ".m4b", ".m4p", ".alac", ".ape", ".wv
 # samples, the longer answer would have won and replaced a good vector. The stated duration
 # is still read, but only to word the failure, where being wrong costs nothing.
 #
-# Amended 2026-09-21, on Joe's ruling to repair the songs judged on a fragment. The floor
+# Amended 2026-09-21, to repair the songs judged on a fragment. The floor
 # trigger rescued reads under five seconds and nothing else; the full-library sweep that
 # evening found 77 tracks read to between 5.7 and 137 seconds of songs three to seventy
 # minutes long, and none of them could ever be rescued, --force or not, because 5.8 seconds
