@@ -1,14 +1,13 @@
 """Who may do what once Attune is opened to the home network. TODO.md row 86.
 
-Three kinds of caller, and every route the app has falls to one of them:
+Two kinds of caller, and every route the app has falls to one of them:
 
   * this PC (Attune's own window, 127.0.0.1 on the window's own port): everything;
-  * a browser on the home network that has been paired with the code the PC shows:
-    the routes named in web/lanaccess.py PAIRED, and nothing else;
-  * any other caller from the home network: the pairing page and nothing else, reads
-    included, because the audio route plays any song in the library to whoever asks.
+  * a computer on the home network: the routes named in web/lanaccess.py HOME, and
+    nothing else. No code and no login (Joe 2026-12-20, "Build all three"); what keeps a
+    stranger out is the home-address check, the Host check and the Origin check.
 
-A route added tomorrow and not named in PAIRED is this-PC-only on the day it is added,
+A route added tomorrow and not named in HOME is this-PC-only on the day it is added,
 and the walk below says so by name. The tests reuse the scratch-library fixture from
 test_settings_routes.py, which redirects APPDATA, XDG_CONFIG_HOME and ATTUNE_ENV so
 nothing of the operator's is ever opened.
@@ -16,7 +15,6 @@ nothing of the operator's is ever opened.
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 
@@ -57,14 +55,12 @@ def _routes(app):
 
 
 def _bare(client):
-    """A client with no cookie jar, so each call carries exactly the cookie it is given."""
+    """A client with no cookie jar: the door asks for none, and none should matter."""
     return client.application.test_client(use_cookies=False)
 
 
-def _call(c, method, url, cookie=None, env=LAPTOP, base=THERE, headers=None, **kw):
+def _call(c, method, url, env=LAPTOP, base=THERE, headers=None, **kw):
     h = dict(headers or {})
-    if cookie:
-        h["Cookie"] = f"{lan.COOKIE}={cookie}"
     if method in WRITES and "Origin" not in h and env is LAPTOP:
         h.update(SAME_PAGE)
     kw.setdefault("json", {} if method in WRITES else None)
@@ -73,32 +69,17 @@ def _call(c, method, url, cookie=None, env=LAPTOP, base=THERE, headers=None, **k
     return c.open(url, method=method, environ_base=env, base_url=base, headers=h, **kw)
 
 
-def _pc_code(c):
-    r = c.post("/api/lan/code", json={}, environ_base=LOCAL)
-    assert r.status_code == 200, r.get_json(silent=True)
-    return r.get_json()["code"]
-
-
-def _pair(c, name="Test laptop"):
-    code = _pc_code(c)
-    r = _call(c, "POST", "/api/pair", json={"code": code, "name": name})
-    assert r.status_code == 200, r.get_json(silent=True)
-    m = re.search(lan.COOKIE + r"=([^;]+)", r.headers.get("Set-Cookie", ""))
-    assert m, r.headers
-    return m.group(1)
-
-
 def _guard_refused(r):
     body = r.get_json(silent=True) or {}
     return r.status_code == 403 and any(w in str(body.get("error", ""))
                                         for w in lan.GUARD_WORDS)
 
 
-# ---- the lists name real routes --------------------------------------------------------
+# ---- the list names real routes --------------------------------------------------------
 
-def test_every_name_on_the_lists_is_a_real_route(client):
+def test_every_name_on_the_list_is_a_real_route(client):
     have = {r.endpoint for r in client.application.url_map.iter_rules()}
-    stale = sorted((lan.PAIRED | lan.OPEN) - have)
+    stale = sorted(lan.HOME - have)
     assert not stale, f"named in lanaccess.py but no such route: {stale}"
 
 
@@ -114,43 +95,55 @@ def test_the_pc_only_list_is_what_the_design_says(client):
                  "plex_test", "plex_forget", "help_plex_key",
                  "plexsyncjob.ps_preview", "plexsyncjob.ps_apply", "plexsyncjob.ps_status",
                  "plexsyncjob.ps_open", "plexsyncjob.ps_rescan", "plexsyncjob.ps_cancel",
-                 "lan_state", "lan_code", "lan_forget"}
-    assert not (must_stay & lan.PAIRED), sorted(must_stay & lan.PAIRED)
+                 "lan_state"}
+    assert not (must_stay & lan.HOME), sorted(must_stay & lan.HOME)
 
 
-# ---- an unpaired browser on the home network gets nothing ------------------------------
+def test_the_pairing_is_gone(client):
+    have = {r.rule for r in client.application.url_map.iter_rules()}
+    assert not ({"/pair", "/api/pair", "/api/lan/code", "/api/lan/forget"} & have)
 
-def test_an_unpaired_browser_reaches_nothing_but_the_pairing_page(client):
+
+# ---- a computer on the home network: the laptop's list, no code, nothing else ----------
+
+def test_a_home_computer_opens_the_page_straight_away(client):
+    c = _bare(client)
+    for url in ("/", "/studio", "/api/lib/stats"):
+        r = _call(c, "GET", url)
+        assert r.status_code in (200, 302), (url, r.status_code)
+        assert "/pair" not in r.headers.get("Location", ""), url
+
+
+def test_a_home_computer_reaches_the_laptop_list(client):
+    c = _bare(client)
+    wrongly = []
+    for method, url, endpoint in _routes(client.application):
+        if endpoint not in lan.HOME:
+            continue
+        r = _call(c, method, url)
+        if _guard_refused(r):
+            wrongly.append(f"{method} {url} ({endpoint})")
+    assert not wrongly, "refused to a home computer:\n" + "\n".join(wrongly)
+
+
+def test_a_home_computer_is_refused_everything_else(client):
     c = _bare(client)
     let_in = []
     for method, url, endpoint in _routes(client.application):
-        if endpoint in lan.OPEN:
+        if endpoint in lan.HOME:
             continue
         r = _call(c, method, url)
-        refused = r.status_code == 403 or (r.status_code == 302 and
-                                           r.headers.get("Location", "").endswith("/pair"))
-        if not refused:
+        if r.status_code != 403:
             let_in.append(f"{method} {url} ({endpoint}) -> {r.status_code}")
-    assert not let_in, "an unpaired browser got in:\n" + "\n".join(let_in)
+    assert not let_in, "a home computer reached a PC-only route:\n" + "\n".join(let_in)
 
 
-def test_the_page_itself_sends_an_unpaired_browser_to_pairing(client):
+def test_a_caller_outside_the_home_network_gets_nothing(client):
     c = _bare(client)
-    for url in ("/", "/studio"):
-        r = _call(c, "GET", url)
-        assert r.status_code == 302 and r.headers["Location"].endswith("/pair"), url
-    r = _call(c, "GET", "/pair")
-    assert r.status_code == 200 and b"code" in r.data.lower()
-    # the pairing page stands alone: it loads no script or style from the app
-    assert b"/static/" not in r.data and b"studio.js" not in r.data
-
-
-def test_a_caller_outside_the_home_network_is_refused_even_the_pairing_page(client):
-    c = _bare(client)
-    for addr in ("8.8.8.8", "100.64.1.2", "127.0.0.1"):
+    for addr in ("8.8.8.8", "100.64.1.2", "169.254.1.1", "127.0.0.1"):
         env = {"REMOTE_ADDR": addr, "attune.lan": True}
-        assert _call(c, "GET", "/pair", env=env).status_code == 403, addr
-        assert _call(c, "GET", "/api/lib/stats", env=env).status_code == 403, addr
+        for url in ("/studio", "/api/lib/stats", "/audio/0"):
+            assert _call(c, "GET", url, env=env).status_code == 403, (addr, url)
 
 
 def test_the_network_door_on_this_pc_is_not_this_pc(client):
@@ -164,135 +157,31 @@ def test_the_network_door_on_this_pc_is_not_this_pc(client):
 
 
 def test_another_sites_name_is_refused_on_the_network_door(client):
+    # DNS rebinding: another site's name pointed at this PC, so a page on that site
+    # could read the answers. The Host check refuses it.
     c = _bare(client)
-    tok = _pair(c)
-    for there in ("http://some-other-site.example:8780", "http://8.8.8.8:8780"):
-        r = _call(c, "GET", "/api/lib/stats", cookie=tok, base=there)
-        assert r.status_code == 403, there
+    for there in ("http://some-other-site.example:8780", "http://8.8.8.8:8780",
+                  "http://192.168.1.20.nip.io:8780"):
+        assert _call(c, "GET", "/api/lib/stats", base=there).status_code == 403, there
     for here in ("http://192.168.1.20:8780", "http://10.1.2.3:8780",
                  f"http://{lan.machine_name()}:8780"):
-        r = _call(c, "GET", "/api/lib/stats", cookie=tok, base=here)
-        assert r.status_code == 200, here
+        assert _call(c, "GET", "/api/lib/stats", base=here).status_code == 200, here
 
 
-# ---- pairing ---------------------------------------------------------------------------
-
-def test_pairing_gives_a_cookie_scripts_cannot_read_or_send_elsewhere(client):
+def test_changes_must_come_from_attunes_own_page(client):
     c = _bare(client)
-    code = _pc_code(c)
-    r = _call(c, "POST", "/api/pair", json={"code": code, "name": "Laptop"})
-    assert r.status_code == 200
-    sc = r.headers["Set-Cookie"]
-    assert "HttpOnly" in sc and "SameSite=Strict" in sc and "Max-Age=" in sc
-
-
-def test_a_wrong_code_earns_nothing_and_five_end_the_code(client):
-    c = _bare(client)
-    code = _pc_code(c)
-    wrong = "000000" if code != "000000" else "111111"
-    for _ in range(lan.TRIES):
-        r = _call(c, "POST", "/api/pair", json={"code": wrong})
-        assert r.status_code == 403 and "Set-Cookie" not in r.headers
-    # the right code no longer works: five wrong tries, from anywhere, ended it
-    r = _call(c, "POST", "/api/pair", json={"code": code})
-    assert r.status_code == 403 and "Set-Cookie" not in r.headers
-
-
-def test_a_code_is_used_once(client):
-    c = _bare(client)
-    code = _pc_code(c)
-    assert _call(c, "POST", "/api/pair", json={"code": code}).status_code == 200
-    assert _call(c, "POST", "/api/pair", json={"code": code}).status_code == 403
-
-
-def test_a_code_runs_out(client, monkeypatch):
-    c = _bare(client)
-    code = _pc_code(c)
-    pairing = client.application.extensions["attune_pairing"]
-    real = pairing.clock
-    monkeypatch.setattr(pairing, "clock", lambda: real() + lan.CODE_SECONDS + 1)
-    assert _call(c, "POST", "/api/pair", json={"code": code}).status_code == 403
-
-
-def test_pairing_from_another_sites_page_is_refused(client):
-    c = _bare(client)
-    code = _pc_code(c)
-    r = _call(c, "POST", "/api/pair", json={"code": code},
-              headers={"Origin": "http://some-other-site.example"})
-    assert r.status_code == 403 and "Set-Cookie" not in r.headers
-
-
-def test_a_made_up_cookie_is_not_a_pairing(client):
-    c = _bare(client)
-    assert _call(c, "GET", "/api/lib/stats", cookie="x" * 43).status_code == 403
-
-
-def test_forget_ends_a_pairing(client):
-    c = _bare(client)
-    tok = _pair(c, name="Forget me")
-    assert _call(c, "GET", "/api/lib/stats", cookie=tok).status_code == 200
-    st = c.get("/api/lan/state", environ_base=LOCAL).get_json()
-    pid = next(p["id"] for p in st["paired"] if p["name"] == "Forget me")
-    r = c.post("/api/lan/forget", json={"id": pid}, environ_base=LOCAL)
-    assert r.status_code == 200
-    assert _call(c, "GET", "/api/lib/stats", cookie=tok).status_code == 403
-
-
-def test_the_pairings_are_kept_apart_from_the_settings_the_laptop_can_read(client):
-    c = _bare(client)
-    tok = _pair(c)
-    st = json.dumps(c.get("/api/settings", environ_base=LOCAL).get_json())
-    assert tok not in st and "paired" not in st
-    stored = open(os.path.join(client._attune_config_dir, lan.PAIRED_FILE),
-                  encoding="utf-8").read()
-    assert tok not in stored          # only a hash of it is kept
-
-
-# ---- a paired browser: the laptop's list, and nothing else -----------------------------
-
-def test_a_paired_browser_reaches_the_laptop_list(client):
-    c = _bare(client)
-    tok = _pair(c)
-    wrongly = []
-    for method, url, endpoint in _routes(client.application):
-        if endpoint not in lan.PAIRED:
-            continue
-        r = _call(c, method, url, cookie=tok)
-        if _guard_refused(r):
-            wrongly.append(f"{method} {url} ({endpoint})")
-    assert not wrongly, "refused to a paired browser:\n" + "\n".join(wrongly)
-
-
-def test_a_paired_browser_is_refused_everything_else(client):
-    c = _bare(client)
-    tok = _pair(c)
-    let_in = []
-    for method, url, endpoint in _routes(client.application):
-        if endpoint in lan.PAIRED or endpoint in lan.OPEN:
-            continue
-        r = _call(c, method, url, cookie=tok)
-        if r.status_code != 403:
-            let_in.append(f"{method} {url} ({endpoint}) -> {r.status_code}")
-    assert not let_in, "a paired browser reached a PC-only route:\n" + "\n".join(let_in)
-
-
-def test_a_paired_browsers_changes_must_come_from_attunes_own_page(client):
-    c = _bare(client)
-    tok = _pair(c)
-    for headers in ({"Origin": "http://some-other-site.example"}, {"Origin": "null"}):
-        r = _call(c, "POST", "/api/refine", cookie=tok, headers=headers)
+    for headers in ({"Origin": "http://some-other-site.example"}, {"Origin": "null"},
+                    {"Origin": "http://192.168.1.20:9999"}):
+        r = _call(c, "POST", "/api/refine", headers=headers)
         assert _guard_refused(r), headers
     # no Origin at all is not a page of Attune's either, from the network
-    r = c.open("/api/refine", method="POST", json={}, environ_base=LAPTOP, base_url=THERE,
-               headers={"Cookie": f"{lan.COOKIE}={tok}"})
+    r = c.open("/api/refine", method="POST", json={}, environ_base=LAPTOP, base_url=THERE)
     assert _guard_refused(r)
 
 
 def test_the_laptop_keeps_its_own_layout(client):
     c = _bare(client)
-    tok = _pair(c)
-    r = _call(c, "GET", "/api/window-layout", cookie=tok)
-    body = r.get_data(as_text=True)
+    body = _call(c, "GET", "/api/window-layout").get_data(as_text=True)
     assert "window.ATTUNE_LAYOUT = {};" in body and "window.ATTUNE_REMOTE = true;" in body
     r = c.get("/api/window-layout", environ_base=LOCAL)
     assert "ATTUNE_REMOTE" not in r.get_data(as_text=True)
@@ -300,11 +189,11 @@ def test_the_laptop_keeps_its_own_layout(client):
 
 def test_the_laptop_reads_settings_without_this_pcs_paths(client):
     c = _bare(client)
-    tok = _pair(c)
-    j = _call(c, "GET", "/api/settings", cookie=tok).get_json()
+    j = _call(c, "GET", "/api/settings").get_json()
     assert "path" not in j and "env_overrides" not in j
     for k in lan.SETTINGS_KEPT_AT_PC:
         assert k not in j["settings"], k
+    assert "ffmpeg_found" not in j["settings"] and "ffmpeg_found" not in j
     assert "path_flavor" in j["settings"]
 
 
@@ -315,8 +204,90 @@ def test_the_command_line_network_road_has_the_same_rules(client):
     # is a network caller all the same.
     c = _bare(client)
     env = {"REMOTE_ADDR": "192.168.1.51"}
-    assert _call(c, "GET", "/api/lib/stats", env=env).status_code == 403
-    assert _call(c, "GET", "/pair", env=env).status_code == 200
+    assert _call(c, "GET", "/api/lib/stats", env=env).status_code == 200
+    assert _call(c, "GET", "/api/fs/dirs", env=env).status_code == 403
+    assert _call(c, "GET", "/api/lib/stats", env={"REMOTE_ADDR": "8.8.8.8"}).status_code == 403
+
+
+# ---- the switch: Save opens and closes the door, no restart ----------------------------
+
+class _Keeper:
+    def __init__(self):
+        self.calls = []
+
+    def set(self, on):
+        self.calls.append(on)
+        return "open" if on else "closed"
+
+
+def test_saving_the_switch_opens_and_closes_the_door_at_once(client):
+    keeper = _Keeper()
+    client.application.extensions["attune_door"] = keeper
+    try:
+        for on in (True, False):
+            r = client.post("/api/settings", json={"lan_open": on}, environ_base=LOCAL)
+            assert r.status_code == 200, r.get_json()
+            assert "lan_open" not in (r.get_json().get("needs_restart") or [])
+        assert keeper.calls == [True, False]
+        # a save that does not touch the switch leaves the door alone
+        client.post("/api/settings", json={"playlist_name_template": "{seed}"},
+                    environ_base=LOCAL)
+        assert keeper.calls == [True, False]
+    finally:
+        client.application.extensions.pop("attune_door", None)
+
+
+def test_the_keeper_opens_once_and_closes(monkeypatch):
+    opened, closed = [], []
+
+    class _Srv:
+        def shutdown(self):
+            closed.append(1)
+
+        def server_close(self):
+            pass
+
+    monkeypatch.setattr(lan, "open_door", lambda gate, port: (opened.append(port) or _Srv(), "open"))
+    k = lan.DoorKeeper(object(), 8780)
+    assert os.environ[lan.STATUS_ENV] == "closed"
+    assert k.set(True) == "open" and k.set(True) == "open"
+    assert opened == [8780]                       # a second "on" does not open a second door
+    assert k.set(False) == "closed" and closed == [1]
+    assert k.set(False) == "closed" and closed == [1]
+
+
+def test_a_busy_port_is_said_and_the_switch_can_be_tried_again(monkeypatch):
+    monkeypatch.setattr(lan, "open_door", lambda gate, port: (None, "Port 8780 is already taken"))
+    k = lan.DoorKeeper(object(), 8780)
+    assert k.set(True).startswith("Port 8780")
+    assert k.srv is None
+
+
+def test_only_a_real_on_opens_the_network_door_at_start(monkeypatch):
+    import sys
+    pytest.importorskip("webview", reason="the desktop shell needs pywebview")
+    desktop = os.path.join(os.path.dirname(HERE), "desktop")
+    sys.path.insert(0, desktop)
+    try:
+        import app_desktop
+    finally:
+        sys.path.remove(desktop)
+    made = []
+
+    class _K(_Keeper):
+        def __init__(self, gate, port):
+            super().__init__()
+            made.append(self)
+            os.environ["ATTUNE_LAN_STATUS"] = "closed"
+
+    monkeypatch.setattr(app_desktop, "_load_lanaccess",
+                        lambda base: type("L", (), {"DoorKeeper": _K}))
+    for stray in (None, False, "false", "true", 1, "yes"):
+        keeper = app_desktop._open_network_door(object(), {"lan_open": stray}, None)
+        assert keeper is made[-1] and keeper.calls == []
+        assert os.environ.get("ATTUNE_LAN_STATUS") == "closed"
+    keeper = app_desktop._open_network_door(object(), {"lan_open": True}, None)
+    assert keeper.calls == [True]
 
 
 # ---- the door in front of the app, before the library is loaded ------------------------
@@ -333,7 +304,7 @@ def _door_get(door, path):
 
 def test_the_door_says_only_starting_before_the_library_is_in(client):
     door = lan.NetworkDoor(_Gate())
-    for path in ("/api/boot", "/studio", "/pair"):
+    for path in ("/api/boot", "/studio"):
         r = _door_get(door, path)
         assert r.status_code == 503, path
         assert b"phase" not in r.data and b"version" not in r.data, path
@@ -352,56 +323,3 @@ def test_the_door_marks_what_it_carries(client):
 
     r = _door_get(lan.NetworkDoor(_Gate(real=app)), "/api/boot")
     assert r.status_code == 200 and seen.get(lan.LAN_MARK) is True
-
-
-# ---- what an unpaired caller can make the pairing route do (Fable stranger-use read) ---
-
-def test_a_strange_pairing_body_is_refused_not_a_crash(client):
-    c = _bare(client)
-    _pc_code(c)
-    for body in ([1], "x", 7, None):
-        r = _call(c, "POST", "/api/pair", json=body)
-        assert r.status_code in (400, 403), (body, r.status_code)
-
-
-def test_a_huge_pairing_body_is_not_read(client):
-    c = _bare(client)
-    code = _pc_code(c)
-    r = _call(c, "POST", "/api/pair", data="{" + " " * 4096 + "}",
-              headers={"Content-Type": "application/json", "Origin": THERE}, json=None)
-    assert r.status_code == 413
-    # and it did not use up a try: the right code still works
-    r = _call(c, "POST", "/api/pair", json={"code": code, "name": "after"})
-    assert r.status_code == 200
-
-
-def test_a_paired_browser_is_not_told_where_ffmpeg_lives(client):
-    c = _bare(client)
-    cookie = _pair(c)
-    got = _call(c, "GET", "/api/settings", cookie=cookie).get_json()
-    assert "ffmpeg_found" not in (got.get("settings") or {})
-    assert "ffmpeg_found" not in got
-
-
-# ---- the switch: only a real "on" opens a second listener ------------------------------
-
-def test_only_a_real_on_opens_the_network_door(monkeypatch):
-    import sys
-    pytest.importorskip("webview", reason="the desktop shell needs pywebview")
-    desktop = os.path.join(os.path.dirname(HERE), "desktop")
-    sys.path.insert(0, desktop)
-    try:
-        import app_desktop
-    finally:
-        sys.path.remove(desktop)
-    opened = []
-    monkeypatch.setattr(app_desktop, "_load_lanaccess",
-                        lambda base: type("L", (), {"open_door": staticmethod(
-                            lambda gate, port: opened.append(port) or (None, "x"))}))
-    monkeypatch.delenv("ATTUNE_LAN_STATUS", raising=False)
-    for stray in (None, False, "false", "true", 1, "yes"):
-        assert app_desktop._open_network_door(object(), {"lan_open": stray}, None) is None
-        assert os.environ.get("ATTUNE_LAN_STATUS") == "closed"
-    assert opened == []
-    app_desktop._open_network_door(object(), {"lan_open": True}, None)
-    assert opened == [8780]

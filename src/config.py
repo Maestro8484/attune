@@ -123,9 +123,9 @@ DEFAULTS = {
                                    # profile every time, so its own storage forgets them.
     "lan_open": False,             # let other computers on the home network open Attune
                                    # (TODO.md row 86). OFF in every copy until its owner
-                                   # turns it on in Preferences. On: the desktop program also
-                                   # listens on LAN_PORT, and a browser there must be paired
-                                   # with a code shown on this PC (web/lanaccess.py).
+                                   # turns it on in Preferences, which opens it at once. On:
+                                   # the desktop program also listens on LAN_PORT for the
+                                   # home network (web/lanaccess.py).
 }
 
 # the fixed port the home network uses when lan_open is on
@@ -136,7 +136,7 @@ LAYOUT_KEYS = ("cols", "colsTrackOff", "colW", "secH", "secFold", "mixFilter")
 
 # keys that only take effect after the server process restarts
 # (the three music-folder roots left this list 2026-12-20: Save applies them, ISSUES.md row 148)
-RESTART_KEYS = {"db_path", "engine", "musicip_url", "lan_open"}
+RESTART_KEYS = {"db_path", "engine", "musicip_url"}
 
 
 def config_dir():

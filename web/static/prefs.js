@@ -78,69 +78,32 @@ const Prefs = (() => {
 
   /* ---------------------------------------------------------------- modal */
   /* ------------------------------------------------ Home network (TODO.md row 86)
-     The switch is an ordinary setting (lan_open, saved with Save). The rest is live:
-     the address to type on the other computer, what the door is doing, the pairing
-     code, and the paired browsers with Forget. Backend: web/lanaccess.py. */
-  let lanTimer = 0;
-  const FIREWALL_LINE = 'If the other computer cannot reach it: Windows may be blocking '
-    + 'it. In Windows Security, open Firewall and network protection, then Allow an app '
-    + 'through firewall, and tick Attune for Private only, never Public. Your home network '
-    + 'must also be set to Private in Settings, Network and internet. Use the name if you '
-    + 'can: the number can change, and a browser paired on one has to pair again on the other.';
+     The switch is an ordinary setting (lan_open), and Save opens or closes the door at
+     once. The rest is live: the address to type on the other computer and what the door
+     is doing. Backend: web/lanaccess.py. */
+  const FIREWALL_LINE = 'Not reaching it? Windows may be asking, or blocking it: allow '
+    + 'Attune for Private networks in Windows Security, Allow an app through firewall.';
 
   function paintLan(st) {
     const addr = $('lanAddr');
     const live = st.door === 'open';
     let words;
-    if (st.on && live) {
-      words = 'Type one of these on the other computer: '
+    if (live) {
+      words = 'Type this on the other computer: '
         + st.addresses.map(a => `<b>${esc(a)}</b>`).join(' or ')
         + `<br><span class="hint">${esc(FIREWALL_LINE)}</span>`;
     } else if (st.on && st.door && st.door !== 'closed') {
       words = esc(st.door);                      // the port is taken, or the door failed
     } else if (st.on) {
-      words = 'Turned on. Restart Attune to open it.';
-    } else if (live) {
-      words = 'Turned off. Restart Attune to close it; until then it stays open.';
+      words = 'Press Save to open it.';
     } else {
-      words = 'Off. Nothing outside this PC can reach Attune.';
+      words = 'Off. Only this PC can use Attune.';
     }
     addr.innerHTML = words;
-    const c = st.code || {};
-    $('lanCode').hidden = !c.code;
-    $('lanCode').textContent = c.code || '';
-    $('lanCodeHint').textContent = c.code
-      ? `Type this on the other computer. It works once, for ${Math.ceil(c.seconds_left / 60)} more minute${c.seconds_left > 60 ? 's' : ''}.`
-      : 'Open the address on the other computer, then press this and type the six numbers there. The code lasts five minutes and works once.';
-    $('lanPairBtn').disabled = !live;
-    const list = $('lanPaired');
-    list.innerHTML = st.paired.length ? '' : '<span class="hint">None yet.</span>';
-    for (const p of st.paired) {
-      const row = document.createElement('div');
-      row.className = 'lanrow';
-      row.innerHTML = `<span class="hint"><b>${esc(p.name)}</b> - paired ${esc(p.paired || '')}`
-        + `${p.address ? ' from ' + esc(p.address) : ''}</span>`;
-      const b = document.createElement('button');
-      b.textContent = 'Forget';
-      b.onclick = async () => {
-        try { await jpost('/api/lan/forget', { id: p.id }); } catch (e) { toast(e.message, true); }
-        refreshLan();
-      };
-      row.appendChild(b);
-      list.appendChild(row);
-    }
-    // while a code is showing, keep the list fresh so a new pairing appears by itself
-    clearTimeout(lanTimer);
-    if (c.code && !$('prefsWrap').hidden) lanTimer = setTimeout(refreshLan, 3000);
   }
 
   async function refreshLan() {
     try { paintLan(await jget('/api/lan/state')); } catch { /* the page shows the last answer */ }
-  }
-
-  async function pairBrowser() {
-    try { await jpost('/api/lan/code', {}); } catch (e) { toast(e.message, true); }
-    refreshLan();
   }
 
   function open() {
@@ -605,6 +568,7 @@ const Prefs = (() => {
       $('prefPlexTokenShow').textContent = 'Show';
       $('prefPlexTokenStatus').textContent = serverSettings.plex_token_set
         ? 'A key is saved.' : 'No key saved yet.';
+      refreshLan();                              // the door opened or closed with the save
       $('prefsMsg').className = 'msg ok';
       $('prefsMsg').textContent = j.needs_restart && j.needs_restart.length
         ? `Saved. Restart Attune for: ${j.needs_restart.join(', ')}`
@@ -1348,7 +1312,6 @@ const Prefs = (() => {
   function bind() {
     $('btnPrefs').onclick = open;
     $('prefsSave').onclick = save;
-    $('lanPairBtn').onclick = pairBrowser;
     $('btnMini').onclick = () => toggleMini();
     $('btnRail').onclick = () => applyRail(document.body.classList.contains('norail'));
     $('miniExpand').onclick = () => toggleMini(false);

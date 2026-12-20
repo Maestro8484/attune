@@ -408,10 +408,10 @@ def register(app, ctx):
         # exportjob.py's copy endpoints and app.py's /api/fs/dirs.
         return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
-    def _pc_or_paired():
-        # Cover art writes into the music file, as stars and tags do; a paired browser
+    def _pc_or_home():
+        # Cover art writes into the music file, as stars and tags do; a browser
         # on the home network may change it too (Joe's yes to item 6, 2026-12-20).
-        return request.environ.get("attune.caller") in ("pc", "paired")
+        return request.environ.get("attune.caller") in ("pc", "home")
 
     def _idx(source):
         i = int(source.get("i"))
@@ -528,7 +528,7 @@ def register(app, ctx):
     def set_cover():
         """Replace the embedded cover with the JPEG or PNG uploaded as `file`. A
         this-machine action, like every other write to a song file."""
-        if not _pc_or_paired():
+        if not _pc_or_home():
             return jsonify(error="only available on the Attune machine itself"), 403
         try:
             i = _idx(request.form)
@@ -551,7 +551,7 @@ def register(app, ctx):
     @bp.delete("/api/track/cover")
     @locked
     def drop_cover():
-        if not _pc_or_paired():
+        if not _pc_or_home():
             return jsonify(error="only available on the Attune machine itself"), 403
         body = request.get_json(silent=True) or {}
         try:

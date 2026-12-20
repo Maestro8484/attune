@@ -205,21 +205,17 @@ It isn't in the 0.2.5 download yet. It comes with the next version, and it's off
 turn it on:
 
 1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
-   home network open Attune**, press **Save** and start Attune again.
-2. Open **Preferences**, **Home network** again and it shows the address to type on the other
-   computer, something like `http://YOURPC:8780`. The first time, Windows may ask whether
-   Attune can use the network: allow it for private networks. If the laptop can't reach it,
-   the same page says what to check in Windows.
-3. Open that address on the laptop. It asks for a code, so press **Pair a browser** on the PC
-   and type the six numbers it shows. You only do that once per browser, unless you clear
-   its cookies or start using a different address for the PC.
+   home network open Attune** and press **Save**. The same page shows the address, something
+   like `http://YOURPC:8780`.
+2. Type that address into the browser on the laptop. The first time, Windows may ask whether
+   Attune can use the network, so allow it for private networks.
 
 From there the laptop does pretty much everything you'd do to make or fix a playlist (mixes,
 Radio, Blend, Adventure, More Like This, saving, auto-playlists, collections, your Plex
 playlists, sending to Plex, star ratings, tags and cover art), and the music plays out of the
 laptop. Preferences, scanning, repairing the library, removing songs, Copy to USB and the Plex
-folder mirror stay at the PC, since they need the PC's own folders and drives. **Forget**
-beside a browser in the same Preferences page shuts it out again.
+folder mirror stay at the PC, since they need the PC's own folders and drives. While it's on,
+anybody on your home Wi-Fi can do the same, so untick it whenever that isn't what you want.
 
 ## Why this exists (a true story)
 
@@ -368,8 +364,7 @@ one. There's no telemetry, no analytics, no update check and no account.
 The one exception worth naming is the from-source model download, which talks to GitHub once.
 
 If you turn on **Home network** in Preferences, Attune also answers other computers in your
-house, and only the browsers you've paired with the code get anything more than the page that
-asks for it. None of that goes out to the internet.
+house. None of that goes out to the internet.
 
 Details, with the file and the function behind each claim, in [docs/PRIVACY.md](docs/PRIVACY.md).
 
@@ -406,7 +401,7 @@ tracks. Expect rough edges.
   mixing still works.
 - **From a laptop, home network only.** Another computer can only reach Attune from inside
   your house, the PC has to be on with Attune open, and the connection between them isn't
-  encrypted. Turn it off before taking the PC onto someone else's network.
+  encrypted.
 - **No automatic updates.** Download a newer version and install over the top.
 - **Formats:** mp3, flac, m4a, aac, ogg, opus, wma and wav. The decoder for the awkward ones
   is bundled, so there's nothing for you to install.

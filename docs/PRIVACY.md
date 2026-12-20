@@ -103,20 +103,15 @@ listens on `127.0.0.1` only, which nothing else on your network can reach.
 
 With **Home network** turned on in Preferences (off until you turn it on), it also listens
 on port 8780 on every address of this PC, so a browser on another computer in your house can
-use it. Only callers from a home network address (10.x, 172.16 to 31.x, 192.168.x) are
-answered at all, and a browser gets nothing but the page asking for the pairing code until
-it has typed the six-digit code this PC shows: no library, no cover art, no music. A paired
-browser gets a cookie; this PC keeps only a hash of it, in `paired_browsers.json` beside the
-settings file and never in it, and Forget in the same page throws it away. A paired browser
-can make and save playlists, send to Plex and change stars, tags and cover art. Like the
-window, it sees each song's file path and the playlist folder's path. It never gets the rest
-of your settings (library folders, the Plex address, where ffmpeg lives), the folder browser,
-scans, Copy to USB, the Plex folder mirror, or any way to change your settings or reach your
-Plex key. The answer goes to any computer with a home-network address, so a hotel, dorm or
-office network counts too: turn Home network off before taking the PC somewhere else, and
-never allow Attune through the firewall for Public networks. The connection inside the house
-is plain, unencrypted HTTP. Don't expose it to the internet. The rules are in `web/lanaccess.py`, and
+use it, the way a home media server does. There's no code or password: only callers from a
+home network address (10.x, 172.16 to 31.x, 192.168.x) are answered at all, a page from any
+other web site can neither change anything nor reach Attune by another site's name, and
+saving turns it on or off at once. A computer on the home network can make and save
+playlists, send to Plex and change stars, tags and cover art. Like the window, it sees each
+song's file path and the playlist folder's path. It never gets the rest of your settings
+(library folders, the Plex address, where ffmpeg lives), the folder browser, scans, Copy to
+USB, the Plex folder mirror, or any way to change your settings or reach your Plex key. The
+connection inside the house is plain, unencrypted HTTP. Don't expose it to the internet. The rules are in `web/lanaccess.py`, and
 `tests/test_lan_access.py` walks every route to hold them.
 
-The developer's `--host 0.0.0.0` switch on `web/app.py` gets the same rules: another machine
-has to pair before it can see or change anything.
+The developer's `--host 0.0.0.0` switch on `web/app.py` gets the same rules.

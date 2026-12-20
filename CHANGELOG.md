@@ -15,8 +15,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (2026-12-20, Attune from a laptop on your home network)
 
-- **Attune opens in a web browser on another computer in your house.** Preferences has a new Home network page: tick **Let other computers on my home network open Attune**, save and start Attune again, and it shows the address to type on the laptop. Each browser pairs once with a six-digit code the PC shows. A paired browser makes, steers and saves mixes, edits playlists (Plex ones too), sends to Plex and changes stars, tags and cover art; the music plays on the laptop. Preferences, scans, Copy to USB and the Plex folder mirror stay at the PC. **Forget** shuts a browser out.
-- **Off in every copy until its owner turns it on.** Only computers on the home network can reach it, never the internet. A browser that has not paired gets the page asking for the code and nothing else: no library, no cover art, no music.
+- **Attune opens in a web browser on another computer in your house.** Preferences has a new Home network page: tick **Let other computers on my home network open Attune**, press Save, and it opens at once and shows the address to type on the laptop. No code and no password, the way a home media server works. The laptop makes, steers and saves mixes, edits playlists (Plex ones too), sends to Plex and changes stars, tags and cover art; the music plays on the laptop. Preferences, scans, Copy to USB and the Plex folder mirror stay at the PC.
+- **Off in every copy until its owner turns it on.** Only computers on the home network get an answer, never the internet, and a page from another web site cannot change anything through it.
 
 ## [0.2.5] - 2026-12-20
 

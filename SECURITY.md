@@ -20,9 +20,9 @@ Attune runs on your own machine, on your own files. The things worth reporting:
   and the sensitive routes refuse non-local callers even when it's told to bind wider; a
   way around either of those is a real bug.
 - Anything that gets past the **Home network** door (Preferences, off by default, port
-  8780): a browser that has not paired reaching more than the pairing page, a paired
-  browser reaching a route outside `PAIRED` in `web/lanaccess.py`, a caller outside the
-  home address ranges getting an answer, or a way to pair without the code the PC shows.
+  8780): a home-network browser reaching a route outside `HOME` in `web/lanaccess.py`, a
+  caller outside the home address ranges getting an answer, or a page from another site
+  changing anything through it.
 - Anything that **leaks your Plex key**, into a log, a playlist file, a served page, or an
   API response.
 - Anything that makes Attune **write or delete a file outside the place you pointed it at**,
@@ -33,9 +33,9 @@ Attune runs on your own machine, on your own files. The things worth reporting:
 ## What's out of scope
 
 - **No password on the local web server.** That's the design. It listens on `127.0.0.1` and
-  assumes your own machine is yours. Another computer needs the pairing code instead (with
-  Home network on, or with `--host 0.0.0.0`), and the door is plain HTTP for a trusted home
-  network: someone already on that network who can watch its traffic is out of scope.
+  assumes your own machine is yours. With Home network on (or `--host 0.0.0.0`) it trusts
+  your home network the same way, with no password, over plain HTTP: anyone already on that
+  network using what the door offers, or watching its traffic, is out of scope.
   Don't put it on the internet.
 - **The `bridge/` component** binds to your whole network with no authentication, on
   purpose, and says so in its own README. That's a stated trust model, not a defect.

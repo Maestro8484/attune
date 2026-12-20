@@ -1921,9 +1921,4 @@ body.fold-plxList #plxList, body.fold-plxList .secsplit[data-for="plxList"] { di
 .remote #ctx [data-act="delete"], .remote #ctx [data-act="sendsel"],
 .remote #ctx [data-act="sendmix"] { display:none !important; }
 
-/* Preferences, Home network: the pairing code, big enough to read across a room */
-.lancode { font:600 30px/1.2 Consolas, 'Cascadia Mono', monospace; letter-spacing:6px;
-  color:var(--accent); margin-right:12px; }
-#lanPaired .lanrow { display:flex; align-items:center; gap:10px; padding:3px 0; }
-#lanPaired .lanrow .hint { flex:1; }
-#lanAddr a { color:var(--accent); }
+

@@ -154,8 +154,7 @@ def env(tmp_path):
     lspec = importlib.util.spec_from_file_location("attune_lanaccess_pl", LANACCESS)
     lan = importlib.util.module_from_spec(lspec)
     lspec.loader.exec_module(lan)
-    pairing = lan.Pairing(str(tmp_path))
-    app.before_request(lambda: lan.decide(request, pairing))
+    app.before_request(lambda: lan.decide(request))
     return app.test_client(), px, tmp_path
 
 

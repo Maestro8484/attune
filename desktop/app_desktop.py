@@ -316,23 +316,26 @@ def _load_lanaccess(base):
 
 
 def _open_network_door(gate, settings, cfg):
-    """With "Let other computers on my home network open Attune" on, listen on every
-    address of this PC at the fixed port as well, through the same boot gate and so the
-    same library in memory. What Preferences says about it goes in ATTUNE_LAN_STATUS,
-    which the web app reads: this program and the web app share one process but no
-    handle on each other. Off (the default), nothing listens beyond 127.0.0.1."""
-    if settings.get("lan_open") is not True:   # only a real "on", never a stray value
-        os.environ["ATTUNE_LAN_STATUS"] = "closed"
-        return None
+    """The keeper of the home-network door (web/lanaccess.py DoorKeeper). With "Let other
+    computers on my home network open Attune" on, it listens on every address of this PC
+    at the fixed port as well, through the same boot gate and so the same library in
+    memory; Preferences can open or close it later without a restart. What Preferences
+    says about it goes in ATTUNE_LAN_STATUS, which the web app reads. Off (the default),
+    nothing listens beyond 127.0.0.1. Returns the keeper, or None if it could not be made."""
     port = getattr(cfg, "LAN_PORT", 8780)
     try:
-        lan = _load_lanaccess(_base_dir())
-        srv, words = lan.open_door(gate, port)
+        keeper = _load_lanaccess(_base_dir()).DoorKeeper(gate, port)
     except Exception as e:                  # the window must open whatever happens here
-        srv, words = None, f"The home-network door could not open: {e}"
-    os.environ["ATTUNE_LAN_STATUS"] = words
-    print(f"  home network: {words}" + (f" (port {port})" if srv else ""))
-    return srv
+        os.environ["ATTUNE_LAN_STATUS"] = f"The home-network door could not open: {e}"
+        return None
+    if settings.get("lan_open") is True:    # only a real "on", never a stray value
+        try:
+            words = keeper.set(True)
+        except Exception as e:
+            words = f"The home-network door could not open: {e}"
+            os.environ["ATTUNE_LAN_STATUS"] = words
+        print(f"  home network: {words} (port {port})")
+    return keeper
 
 
 _SPLASH_HTML = """<!doctype html><meta charset="utf-8"><title>Attune</title>
@@ -498,7 +501,7 @@ def main():
     srv = make_server("127.0.0.1", 0, gate, threaded=True)
     port = srv.server_port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    lan_srv = _open_network_door(gate, settings, cfg)     # noqa: F841  (kept alive with the program)
+    door = _open_network_door(gate, settings, cfg)
 
     def _load():
         try:
@@ -523,6 +526,8 @@ def main():
                     app = create_app(db, engine_name="v2", playlist_dir=playlists)
                 else:
                     raise
+            if door is not None:
+                app.extensions["attune_door"] = door   # Preferences opens and closes it
             gate.real = app                     # publish last: readiness flips atomically
             gate.phase = "Ready"
         except SystemExit as e:

@@ -65,13 +65,15 @@ def test_the_guard_does_not_refuse_this_machine(client):
     assert not wrongly_refused, "refused from 127.0.0.1:\n" + "\n".join(wrongly_refused)
 
 
-def test_reads_are_closed_to_an_unpaired_machine(client):
-    # Until 2026-12-20 another machine could read and play (only with --host 0.0.0.0).
-    # Since the home-network door (TODO.md row 86) an unpaired browser gets the pairing
-    # page and nothing else, because the audio route plays any song to whoever asks.
+def test_another_machine_reads_only_by_this_pcs_own_name(client):
+    # Another machine on the home network may read (TODO.md row 86, no code since Joe's
+    # "Build all three" 2026-12-20), but only when it asked for this PC by an address or
+    # name of its own; "localhost" from another machine is someone else's name for it.
     # tests/test_lan_access.py walks every route for it.
     r = client.get("/api/lib/stats", environ_base=FOREIGN)
     assert r.status_code == 403
+    r = client.get("/api/lib/stats", environ_base=FOREIGN, base_url="http://10.0.0.2:8780")
+    assert r.status_code == 200
 
 
 # ---- a web page on this machine is not Attune's window (stranger-use audit 2026-12-19)

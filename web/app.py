@@ -279,8 +279,8 @@ def _load_config():
 
 
 def _load_lanaccess():
-    """Import lanaccess.py (sibling): who may do what, this PC, a paired browser on the
-    home network, or nobody. TODO.md row 86."""
+    """Import lanaccess.py (sibling): who may do what, this PC or a computer on the
+    home network. TODO.md row 86."""
     spec = importlib.util.spec_from_file_location("attune_lanaccess",
                                                   os.path.join(HERE, "lanaccess.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -1645,18 +1645,17 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # This is the usual guard for a server that listens on this machine only.
     #
     # Since 2026-12-20 (TODO.md row 86) the same hook also decides for a browser on the
-    # home network: unpaired gets the pairing page and nothing else, reads included;
-    # paired gets the routes named in lanaccess.PAIRED; everything else stays at this
-    # PC. The rules for this PC above are unchanged and live in lanaccess.decide now,
+    # home network: it gets the routes named in lanaccess.HOME, with no code to type,
+    # and everything else stays at this PC. The rules for this PC above are unchanged and live in lanaccess.decide now,
     # beside the network rules, so the two cannot drift apart. Every inline check below
     # reads the verdict this hook leaves (request.environ["attune.caller"]) rather than
     # the caller's address: through the network door, even 127.0.0.1 is not this PC.
     lan = _load_lanaccess()
-    pairing = lan.register(app, cfgmod)
+    lan.register(app, cfgmod)
 
     @app.before_request
     def _who_may_do_what():
-        return lan.decide(request, pairing)
+        return lan.decide(request)
 
     @app.get("/")
     def index():
@@ -2381,10 +2380,10 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # the copy export applies to itself: writing to the household Plex server is a
         # this-machine action. It matters more now that the server address is a setting
         # rather than a line in the developer's own .env -- belt to the braces of the
-        # guard on POST /api/settings above. A paired browser on the home network may
+        # guard on POST /api/settings above. A browser on the home network may
         # send too (Joe's yes to item 5, 2026-12-20): the key and the server address
         # stay on this PC and are read from its settings, never from the request.
-        if lan.caller(request) not in ("pc", "paired"):
+        if lan.caller(request) not in ("pc", "home"):
             return jsonify(ok=False, error="only available on the Attune machine "
                                            "itself"), 403
         try:
@@ -2496,7 +2495,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                    env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)},
                    # offered beside "As this PC sees it" in Preferences, Plex, with a
                    # button; never applied by itself (ruling (a)). trim_settings drops it
-                   # for a paired laptop, like every other path.
+                   # for a laptop on the home network, like every other path.
                    local_suggested=root_suggestion)
         if lan.caller(request) != "pc":
             out = lan.trim_settings(out)      # no paths or Plex address for the laptop
@@ -2652,6 +2651,16 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             return jsonify(ok=False, error=str(e)), 503
         if any(k in patch for k in _ROOT_KEYS):
             _apply_roots(s)
+        if "lan_open" in patch:
+            # The home-network door opens or closes now, no restart (Joe 2026-12-20,
+            # "Build all three"). Only the desktop program has a door to open; the
+            # developer's server answers on whatever --host it was given.
+            door = app.extensions.get("attune_door")
+            if door is not None:
+                try:
+                    door.set(s.get("lan_open") is True)
+                except Exception as e:      # the save itself still stands
+                    os.environ["ATTUNE_LAN_STATUS"] = f"The home-network door could not open: {e}"
         return jsonify(ok=True, settings=_public_settings(s), needs_restart=needs_restart)
 
     _ROOT_KEYS = ("local_library_root", "unc_library_root", "plex_library_root")
