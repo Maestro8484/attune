@@ -1059,6 +1059,78 @@ function initColResize() {
   });
 }
 
+/* Heights of the lists in the side column (Folders, Auto-Playlists, Collections, Playlists,
+   On Plex), set by dragging the edge under each one ("resizable vertically as they are
+   currently horizontally resizable", 2026-12-19). Pixels by list id, kept across restarts;
+   a list with no entry keeps the height the stylesheet shares out. A set height is held
+   exactly: a first try let it give way (0 1 basis) and a list asked to be 104 high came out
+   78, squeezed by the list below it. If the window later gets too short for the heights
+   set, the column scrolls (studio.css, .treepane) so nothing is out of reach. */
+let secH = store.get('secH', {});
+// How tall the list becomes with the pointer at y: never under about a row and a half, and
+// never over `room`, the most it can take before the lists around it are at their smallest.
+function sectionHeight(y, top, room) {
+  return Math.round(Math.min(Math.max(y - top, 40), Math.max(40, room)));
+}
+function sizeSection(ul, h) {
+  ul.style.flex = h ? `0 0 ${h}px` : '';
+  ul.style.maxHeight = h ? 'none' : '';
+  ul.style.minHeight = h ? '40px' : '';
+}
+// The most this list may grow to: its height now, plus what every other list in the column
+// can still give up (down to its own floor, or 40), plus any empty space under the last one.
+function sectionRoom(ul) {
+  const pane = ul.parentElement, box = pane.getBoundingClientRect();
+  let give = 0, low = box.top;
+  [...pane.children].forEach(o => {
+    const r = o.getBoundingClientRect();
+    if (!r.height) return;
+    low = Math.max(low, r.bottom);
+    if (o === ul || o.tagName !== 'UL') return;
+    const cs = getComputedStyle(o);
+    if (cs.flexShrink === '0') return;
+    give += Math.max(0, r.height - Math.max(parseFloat(cs.minHeight) || 0, 40));
+  });
+  return ul.getBoundingClientRect().height + give + (box.bottom - low);
+}
+// Drag an edge to set the height; double-click it to hand the height back to the window.
+function initSecResize() {
+  document.querySelectorAll('.secsplit').forEach(bar => {
+    const ul = $(bar.dataset.for); if (!ul) return;
+    sizeSection(ul, secH[ul.id]);
+    bar.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      // Measured from where the drag began, not from the list's top as it is now: growing
+      // the last list pushes its own top up, and a height read off the moving top ran away.
+      const y0 = e.clientY, room = sectionRoom(ul);
+      const top0 = y0 - ul.getBoundingClientRect().height;
+      let want = 0;
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add('drag');
+      const move = ev => {
+        if (!want && Math.abs(ev.clientY - y0) <= 2) return;
+        want = sectionHeight(ev.clientY, top0, room);
+        sizeSection(ul, want);
+      };
+      const up = () => {
+        bar.removeEventListener('pointermove', move);
+        bar.removeEventListener('pointerup', up);
+        bar.removeEventListener('pointercancel', up);
+        bar.classList.remove('drag');
+        if (want) { secH[ul.id] = want; store.set('secH', secH); }
+      };
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', up);
+      bar.addEventListener('pointercancel', up);
+    });
+    bar.addEventListener('dblclick', () => {
+      delete secH[ul.id]; store.set('secH', secH);
+      sizeSection(ul, 0);
+    });
+  });
+}
+
 /* ------------------------------------------------------------------ table */
 /* Every table-row view (library/mix/now-playing/playlist/smart auto-playlist -- the last
    one lives in smartlist.js, which calls this directly) funnels through here. That makes
@@ -3458,6 +3530,7 @@ function bindEvents() {
 
   // sorting + column chooser
   initColResize();
+  initSecResize();
   $('thead-row').addEventListener('click', e => {
     if (S._colDragged || e.target.closest('.colgrip')) return;   // a resize, not a sort
     const th = e.target.closest('th'); if (!th) return;

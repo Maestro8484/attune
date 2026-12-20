@@ -334,7 +334,11 @@ body.norail #splitRight, body.norail #rightRail { display:none; }
   display:flex; justify-content:space-between; align-items:center; flex:0 0 auto; }
 
 /* tree */
-.treepane { flex:1 1 auto; }
+/* The column scrolls when its lists cannot all fit: heights set by a drag are held exactly
+   (studio.js initSecResize), so in a window shorter than the one they were set in the last
+   list would otherwise sit below the edge, out of reach. The heading stays put. */
+.treepane { flex:1 1 auto; overflow-y:auto; }
+.treepane > .paneHead { position:sticky; top:0; z-index:1; }
 .tree { list-style:none; margin:0; padding:4px; overflow:auto; }
 /* the main nav (#tree: Library / Now Playing / smart views) must NEVER be crushed:
    .tree.pl below is flex-grow and a big playlist folder (hundreds of entries) starved
@@ -1321,6 +1325,15 @@ body:not(.inLibrary) .viewBar .viewToggle { display:none; }
    folder list to two rows (seen 2026-12-18 at 1024x768). */
 #treePlex { flex:0 0 auto; overflow:visible; }
 #plList, #plxList { flex:1 1 0; min-height:72px; }
+/* Collections had no floor: with a dozen auto-playlists, the folder list and the Plex list
+   in a 768-high window, nine collections were squeezed to a 4px sliver (seen 2026-12-19).
+   With more than one in it, the list keeps two rows. */
+#collList:has(li:nth-child(2)) { min-height:54px; }
+#treeColl { flex:0 0 auto; overflow:visible; }   /* its heading was squeezed out the same way */
+/* The edge under each side list that sets its height by a drag (studio.js initSecResize).
+   It goes when its list is hidden or has nothing in it. */
+.secsplit { margin:0 4px; touch-action:none; }
+.tree[hidden] + .secsplit, .tree:empty + .secsplit { display:none; }
 #plxList li b { margin-left:4px; color:var(--muted); font-weight:400; }
 #plxList li.plxSmart { color:var(--muted); }
 #plxList li.dropTarget { outline:2px solid var(--accent); outline-offset:-2px; }

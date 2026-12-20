@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-19
+
+### Added (2026-12-19, list heights in the side column)
+
+- **Each list in the side column can be made taller or shorter.** Folders, Auto-Playlists, Collections, Playlists and On Plex each have an edge under them: drag it up or down, the way a column's edge is dragged sideways. The height is kept the next time Attune opens, and a double-click on the edge hands it back. A drag stops when the lists around it are down to their smallest, and if the window is later too short for the heights you set, the column scrolls so no list is out of reach.
+
+### Fixed (2026-12-19, the side column)
+
+- **Collections no longer vanish in a crowded column.** With a dozen auto-playlists, a long playlist folder and the Plex list in a short window, the Collections heading and its list were squeezed to a sliver. The heading keeps its height and the list keeps two rows.
+
 ### Added (2026-12-19, a filter on the mix)
 
 - **Only songs where.** Mix options has a new block under the collection: hold a mix to a span of years, to songs you rated so many stars or more, to any of several genres, or to the rules of one of your auto-playlists. Attune applies it before it picks, so you get the closest songs that pass, not a list with the others pulled out afterwards. The line under the fields counts the songs that pass as you fill them in ("Leaves 2,204 of 21,183 songs"). A pill beside the collection pill shows the filter, and its x clears it. It holds for a mix, a blend, an adventure, radio and the list you get after a vote, and with a collection a song has to be in the collection and pass.
