@@ -1885,3 +1885,24 @@ tbody td.c-pos i.ho.weak::before { background:var(--err); }
 tbody td.c-pos i.ho.weak::after { content:""; position:absolute; left:50%; top:50%; width:7px; height:7px; border-radius:50%;
   transform:translate(-50%, -50%); background:var(--err); box-shadow:0 0 0 2px var(--panel); }
 .vline .hl:has(+ .vknob) { flex:0 1 auto; }   /* the pointer sits right after the count it is about */
+
+/* The side column, made compact (2026-12-20). Three things.
+   1. A list folds shut on a click of its heading (studio.js initSecFold puts fold-<id> on
+      the body); its drag edge and, for Playlists, the find field go with it.
+   2. A section with nothing in it is its heading only: the "none yet" row and the edge
+      under it are not drawn, and the heading says "none" in their place.
+   3. The headings between lists are shorter: 40px around an 11px word came down to 28. */
+body.fold-slList #slList, body.fold-slList .secsplit[data-for="slList"],
+body.fold-collList #collList, body.fold-collList .secsplit[data-for="collList"],
+body.fold-plList #plList, body.fold-plList .secsplit[data-for="plList"], body.fold-plList .plFilterRow,
+body.fold-plxList #plxList, body.fold-plxList .secsplit[data-for="plxList"] { display:none; }
+#slList:has(.empty-tree), #collList:has(.empty-tree),
+.tree:has(.empty-tree) + .secsplit { display:none; }
+#treeMid:has(+ #slList .empty-tree) .grouphead .fold,
+#treeColl:has(+ #collList .empty-tree) .grouphead .fold { display:none; }
+#treeMid:has(+ #slList .empty-tree) .grouphead::after,
+#treeColl:has(+ #collList .empty-tree) .grouphead::after {
+  content:"none"; text-transform:none; letter-spacing:0; margin-left:auto; padding-right:4px; }
+#treeMid, #treeColl, #treeTail, #treePlex { padding-top:0; padding-bottom:0; }
+#treeMid .grouphead, #treeColl .grouphead, #treeTail .grouphead, #treePlex .grouphead {
+  margin-top:2px; padding-top:4px; padding-bottom:4px; }

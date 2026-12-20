@@ -118,13 +118,13 @@ DEFAULTS = {
                                    # window chrome, not page state, so it can't live in the
                                    # browser's localStorage the way `store` in studio.js does.
     "window_layout": {},           # what the window itself was left like: shown columns, column
-                                   # widths, side-list heights, the mix filter (LAYOUT_KEYS).
+                                   # widths, side-list heights and folds, the mix filter (LAYOUT_KEYS).
                                    # Here because the installed window starts on a clean browser
                                    # profile every time, so its own storage forgets them.
 }
 
 # the only things window_layout may hold (KEPT in web/static/studio.js is the same list)
-LAYOUT_KEYS = ("cols", "colsTrackOff", "colW", "secH", "mixFilter")
+LAYOUT_KEYS = ("cols", "colsTrackOff", "colW", "secH", "secFold", "mixFilter")
 
 # keys that only take effect after the server process restarts
 RESTART_KEYS = {"db_path", "engine", "musicip_url",

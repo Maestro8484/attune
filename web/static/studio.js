@@ -19,7 +19,7 @@ const hms = s => {                       // 3:07 · 51:40 · 2:03:02
    also held in the settings file: /api/window-layout hands it over before this script runs
    (window.ATTUNE_LAYOUT), a read prefers it, and a write sends the lot back a moment
    later. Everything else stays in the browser alone. */
-const KEPT = ['cols', 'colsTrackOff', 'colW', 'secH', 'mixFilter'];
+const KEPT = ['cols', 'colsTrackOff', 'colW', 'secH', 'secFold', 'mixFilter'];
 const kept = (typeof window !== 'undefined' && window.ATTUNE_LAYOUT &&
               typeof window.ATTUNE_LAYOUT === 'object') ? window.ATTUNE_LAYOUT : {};
 let keptTimer = 0;
@@ -1110,6 +1110,33 @@ function sizeSection(ul, h) {
 // not make one taller at all (Joe, 2026-12-20). The column scrolls for what no longer fits.
 function sectionRoom(ul) {
   return Math.max(40, ul.parentElement.clientHeight - 80);
+}
+/* Each list in the side column folds shut on a click of its heading, the way Smart Views and
+   Folders do, so the ones in use get the height ("more visually readable yet also compact",
+   2026-12-20). Which are shut is kept with the rest of the layout. The stylesheet does the
+   hiding, off a class on the body (fold-<list id>); this only keeps the class and the arrow. */
+let secFold = store.get('secFold', []);
+if (!Array.isArray(secFold)) secFold = [];
+function foldedAfter(list, id) {
+  return list.includes(id) ? list.filter(x => x !== id) : list.concat([id]);
+}
+function paintFolds() {
+  document.querySelectorAll('.foldhead[data-fold]').forEach(h => {
+    const shut = secFold.includes(h.dataset.fold);
+    document.body.classList.toggle('fold-' + h.dataset.fold, shut);
+    const a = h.querySelector('.fold'); if (a) a.textContent = shut ? '▸' : '▾';
+  });
+}
+function initSecFold() {
+  document.querySelectorAll('.foldhead[data-fold]').forEach(h => {
+    h.addEventListener('click', e => {
+      if (e.target.closest('.addbtn')) return;        // the + on Auto-Playlists is its own button
+      secFold = foldedAfter(secFold, h.dataset.fold);
+      store.set('secFold', secFold);
+      paintFolds();
+    });
+  });
+  paintFolds();
 }
 // Drag an edge to set the height; double-click it to hand the height back to the window.
 function initSecResize() {
@@ -3549,6 +3576,7 @@ function bindEvents() {
   // sorting + column chooser
   initColResize();
   initSecResize();
+  initSecFold();
   $('thead-row').addEventListener('click', e => {
     if (S._colDragged || e.target.closest('.colgrip')) return;   // a resize, not a sort
     const th = e.target.closest('th'); if (!th) return;

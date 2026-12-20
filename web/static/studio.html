@@ -396,7 +396,7 @@
       <ul id="folderTree" class="tree folders" hidden></ul>
       <div class="hsplit secsplit" data-for="folderTree" title="Drag to make the list above taller or shorter. Double-click to put it back."></div>
       <ul id="treeMid" class="tree">
-        <li class="grouphead">Auto-Playlists <span class="addbtn" id="slNew"
+        <li class="grouphead foldhead" data-fold="slList" title="Click to fold this list shut or open it again">Auto-Playlists <span class="fold">▾</span> <span class="addbtn" id="slNew"
             title="New auto-playlist">＋</span></li>
       </ul>
       <ul id="slList" class="tree pl"></ul>
@@ -405,12 +405,12 @@
            from. Click a name to see its songs; the star beside it makes it the source
            for the next mix (the same choice as Mix options, Draw from). -->
       <ul id="treeColl" class="tree">
-        <li class="grouphead" title="Saved subsets of your library that a mix can be drawn from">Collections</li>
+        <li class="grouphead foldhead" data-fold="collList" title="Saved subsets of your library that a mix can be drawn from. Click to fold this list shut or open it again">Collections <span class="fold">▾</span></li>
       </ul>
       <ul id="collList" class="tree pl"></ul>
       <div class="hsplit secsplit" data-for="collList" title="Drag to make the list above taller or shorter. Double-click to put it back."></div>
       <ul id="treeTail" class="tree">
-        <li class="grouphead">Playlists <b id="plN">0</b></li>
+        <li class="grouphead foldhead" data-fold="plList" title="Click to fold this list shut or open it again">Playlists <b id="plN">0</b> <span class="fold">▾</span></li>
         <li class="plFilterRow"><input id="plFilter" type="search" placeholder="Find a playlist"
             autocomplete="off" title="Type part of a name to narrow the list"></li>
       </ul>
@@ -420,7 +420,7 @@
            (2026-12-18). Hidden until Plex is set up in Preferences. An edit to one goes
            straight to Plex; there is no Save step. Drop songs on a name to add them. -->
       <ul id="treePlex" class="tree" hidden>
-        <li class="grouphead" title="The playlists on your Plex server. Open one to change it here: every change goes to Plex as you make it. Drop songs on a name to add them.">On Plex <b id="plxN">0</b></li>
+        <li class="grouphead foldhead" data-fold="plxList" title="Click to fold this list shut or open it again. The playlists on your Plex server. Open one to change it here: every change goes to Plex as you make it. Drop songs on a name to add them.">On Plex <b id="plxN">0</b> <span class="fold">▾</span></li>
       </ul>
       <ul id="plxList" class="tree pl" hidden></ul>
       <div class="hsplit secsplit" data-for="plxList" title="Drag to make the list above taller or shorter. Double-click to put it back."></div>

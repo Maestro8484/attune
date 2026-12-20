@@ -103,3 +103,49 @@ def test_the_column_scrolls_when_set_heights_do_not_fit():
         css = fh.read()
     rule = css[css.index(".treepane {"):]
     assert "overflow-y:auto" in rule[:rule.index("}")]
+
+
+# ---- the compact column (2026-12-20): folding headings, heading-only empty sections
+
+def test_every_side_list_has_a_heading_that_folds_it():
+    with open(os.path.join(STATIC, "studio.html"), encoding="utf-8") as fh:
+        html = fh.read()
+    with open(os.path.join(STATIC, "studio.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    for lid in ["slList", "collList", "plList", "plxList"]:
+        assert re.search(r'class="grouphead foldhead" data-fold="%s"' % lid, html), lid
+        assert "body.fold-%s #%s" % (lid, lid) in css, lid
+        assert 'body.fold-%s .secsplit[data-for="%s"]' % (lid, lid) in css, lid
+    assert "body.fold-plList .plFilterRow" in css, "the find field folds with Playlists"
+
+
+def test_an_empty_section_is_its_heading_only():
+    with open(os.path.join(STATIC, "studio.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    assert "#slList:has(.empty-tree), #collList:has(.empty-tree)" in css
+    assert ".tree:has(.empty-tree) + .secsplit { display:none; }" in css
+
+
+def test_the_window_starts_the_folds_and_keeps_them():
+    with open(STUDIO_JS, encoding="utf-8") as fh:
+        src = fh.read()
+    assert src.count("initSecFold()") == 2, "defined once and started once"
+    assert "store.set('secFold', secFold)" in src
+    assert "'secFold'" in src.split("const KEPT =")[1].split(";")[0]
+
+
+def test_a_click_folds_and_a_second_click_opens(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    with open(STUDIO_JS, encoding="utf-8") as fh:
+        src = fh.read()
+    at = src.index("function foldedAfter(")
+    fn = src[at:src.index("function paintFolds(")]
+    h = tmp_path / "f.js"
+    h.write_text(fn + ";console.log(JSON.stringify([foldedAfter([], 'plxList'),"
+                 " foldedAfter(['plxList'], 'plList'), foldedAfter(['plxList', 'plList'], 'plxList')]));",
+                 encoding="utf-8")
+    r = subprocess.run([node, str(h)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [["plxList"], ["plxList", "plList"], ["plList"]]
