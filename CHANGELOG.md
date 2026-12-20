@@ -21,7 +21,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed (2026-12-20, the window's layout)
 
-- **The song list and the side lists are the way you left them the next time Attune starts.** Column widths, which columns are shown, the heights of the lists in the side column, which of them are folded shut and the fields of the mix filter are kept in the settings file now. Not kept yet: the widths of the side column and the right pane, whether Smart Views and Folders are open, list or album view, the volume and the play queue. Before this they lasted only until Attune was closed: the installed program gives its window a clean start every time, so what the window kept for itself was gone.
+- **The song list and the side lists are the way you left them the next time Attune starts.** Column widths, which columns are shown, the heights of the lists in the side column, which of them are folded shut and the fields of the mix filter are kept in the settings file now. Still not kept, among others: the widths of the side column and the right pane, whether Smart Views and Folders are open, list or album view, and the player's own settings such as the volume, shuffle, the equalizer and the play queue. Before this they lasted only until Attune was closed: the installed program gives its window a clean start every time, so what the window kept for itself was gone.
 
 ## [0.2.4] - 2026-12-20
 
