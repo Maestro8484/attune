@@ -519,6 +519,12 @@ const Trace = (() => {
     return f ? name.slice(6) : `in ${name}`;
   }
 
+  /* The noun after a count of what was scored: "songs", "songs in Road trip",
+     "songs where year is 2011 or later". The whole library is still songs. */
+  function poolNoun(collection) {
+    return collection && collection !== 'Full library' ? inWhat(collection, true) : 'songs';
+  }
+
   function sieveLabel(s, t) {
     const coll = t.collection && t.collection !== 'Full library' ? t.collection : null;
     switch (s.id) {
@@ -1238,9 +1244,8 @@ const Trace = (() => {
   /* what is happening, one line at a time, each from the trace */
   function revealSteps(t) {
     const n = id => ((t.funnel || []).find(s => s.id === id) || {}).n;
-    const coll = t.collection && t.collection !== 'Full library' ? ` ${inWhat(t.collection, true)}` : '';
     const steps = [];
-    if (n('pool') != null) steps.push([RV.pool - 400, `Scoring all ${Number(n('pool')).toLocaleString()}${coll} against ${likeOf(t)}`]);
+    if (n('pool') != null) steps.push([RV.pool - 400, `Scoring all ${Number(n('pool')).toLocaleString()} ${poolNoun(t.collection)} against ${likeOf(t)}`]);
     if (n('reach') != null) steps.push([RV_WALK[0], `Walking out from the closest: ${Number(n('reach')).toLocaleString()} looked at`]);
     if (t.line != null && n('fit') != null) steps.push([RV_CUT, `The cut-off at ${pct(t.line)}: ${Number(n('fit')).toLocaleString()} sound enough like it`]);
     const field = t.field || [];

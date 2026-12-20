@@ -1331,9 +1331,10 @@ body:not(.inLibrary) .viewBar .viewToggle { display:none; }
 #collList:has(li:nth-child(2)) { min-height:54px; }
 #treeColl { flex:0 0 auto; overflow:visible; }   /* its heading was squeezed out the same way */
 /* The edge under each side list that sets its height by a drag (studio.js initSecResize).
-   It goes when its list is hidden or has nothing in it. */
+   It goes when its list is hidden. An empty list keeps it: a list given a height and then
+   emptied would otherwise hold that height with nothing to drag it back by. */
 .secsplit { margin:0 4px; touch-action:none; }
-.tree[hidden] + .secsplit, .tree:empty + .secsplit { display:none; }
+.tree[hidden] + .secsplit { display:none; }
 #plxList li b { margin-left:4px; color:var(--muted); font-weight:400; }
 #plxList li.plxSmart { color:var(--muted); }
 #plxList li.dropTarget { outline:2px solid var(--accent); outline-offset:-2px; }

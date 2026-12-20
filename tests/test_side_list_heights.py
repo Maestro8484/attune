@@ -59,16 +59,18 @@ def test_every_side_list_has_its_edge_right_under_it():
         page = fh.read()
     for lid in LISTS:
         # the edge is the very next thing after the list, or the stylesheet rule that hides
-        # it with a hidden or empty list (.tree[hidden] + .secsplit) would not reach it
+        # it with a hidden list (.tree[hidden] + .secsplit) would not reach it
         assert re.search(r'<ul id="%s"[^>]*></ul>\s*<div class="hsplit secsplit" data-for="%s"' % (lid, lid),
                          page), "no drag edge straight after #" + lid
     assert page.count('class="hsplit secsplit"') == len(LISTS)
 
 
-def test_the_edge_goes_when_its_list_is_hidden_or_empty():
+def test_the_edge_goes_with_a_hidden_list_and_stays_under_an_empty_one():
+    """An empty list keeps its edge. Playlists given a height and then left with no playlists
+    held that height as blank space with nothing to drag it back by (a cold reader, 2026-12-20)."""
     with open(os.path.join(STATIC, "studio.css"), encoding="utf-8") as fh:
         css = fh.read()
-    assert ".tree[hidden] + .secsplit" in css and ".tree:empty + .secsplit" in css
+    assert ".tree[hidden] + .secsplit" in css and ":empty + .secsplit" not in css
 
 
 def test_the_window_starts_the_edges():

@@ -210,7 +210,7 @@
       <span id="mfLeaves" class="hint">No filter: any song may be picked.</span>
       <button id="mfClear" class="chip" hidden title="Remove the filter, so any song may be picked again">Clear filter</button>
     </div>
-    <span class="hint" id="mfNote">The song a mix starts from does not have to pass: it sets the sound, heads the list marked, and is left out of what you save or send. A song with no year never passes a year rule.</span>
+    <span class="hint" id="mfNote">The song a mix starts from does not have to pass: it sets the sound, heads the list marked, and is left out of what you save or send. With the Year fields, a song with no year never passes.</span>
   </div>
   <label class="chk" title="On: a mix stops when the next-best song no longer fits, so asking for 50 can return 12; it still keeps the share below, marked, so it is never empty. Off: the count is a quota and the list is padded with the nearest songs however poor"><input id="fitMax" type="checkbox" checked> Stop when songs stop fitting (count is a maximum)</label>
   <label class="row"><span class="k">Cut-off <span class="tag">provisional</span></span>
@@ -985,7 +985,7 @@
                        refuses the value too, so a script cannot set what this no longer
                        offers. -->
                 </select><span class="hint">Needs restart.</span>
-                <span class="hint" id="prefEngineWhat" style="display:block;margin-top:6px;max-width:64ch">MusicIP Mixer is an older playlist program (2008). If you still have it, Attune can ask it to pick the songs and show its list in this window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then choose MusicIP here. Without MusicIP nothing is missing: Attune picks with its own engine.</span></div></div>
+                <span class="hint" id="prefEngineWhat" style="display:block;margin-top:6px;max-width:64ch">MusicIP Mixer is an older playlist program (2005 to 2010). If you still have it, Attune can ask it to pick the songs and show its list in this window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then choose MusicIP here. Without MusicIP nothing is missing: Attune picks with its own engine.</span></div></div>
             <div class="prefrow"><span class="k">Default recipe</span>
               <div class="v"><select id="prefDefaultRecipe">
                   <option value="">- engine defaults -</option>

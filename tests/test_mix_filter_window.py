@@ -147,3 +147,25 @@ def test_the_reveal_counts_a_filter_in_a_sentence(tmp_path):
     with open(trace_js, encoding="utf-8") as f:
         src = f.read()
     assert "in ${coll}," not in src and "` in ${t.collection}`" not in src
+
+
+def test_the_reveal_still_says_songs_on_the_whole_library(tmp_path):
+    """0.2.4's first build printed "Scoring all 21,183 against ..." on an ordinary mix: the
+    word had moved into the collection's name, and the whole library has none (a cold reader,
+    2026-12-20). The noun follows the count whatever the mix drew from."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    trace_js = os.path.join(os.path.dirname(HERE), "web", "static", "trace.js")
+    h = tmp_path / "h.js"; h.write_text(HARNESS.replace(
+        "const names = ['filterRules', 'filterWords', 'keepIds', 'leavesSentence'];",
+        "const names = ['inWhat', 'poolNoun'];"), encoding="utf-8")
+    c = tmp_path / "calls.json"
+    c.write_text(json.dumps([["poolNoun", None], ["poolNoun", "Full library"], ["poolNoun", "Road trip"],
+                             ["poolNoun", "songs where year is 2011 or later"]]), encoding="utf-8")
+    out = subprocess.run([node, str(h), trace_js, str(c)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == ["songs", "songs", "songs in Road trip", "songs where year is 2011 or later"]
+    with open(trace_js, encoding="utf-8") as f:
+        src = f.read()
+    assert "toLocaleString()} ${poolNoun(t.collection)} against" in src

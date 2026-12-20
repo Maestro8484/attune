@@ -746,7 +746,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         behind it. Pool size sits beside every number (LAW 3). `report` is the
         engine walk's own account (hybrid._walk); None when the engine has no line."""
         pool, name = cinfo["size"], cinfo["name"]
-        where = f"{name} ({pool:,} songs)"
+        where = f"{name} ({pool:,} song{'' if pool == 1 else 's'})"
 
         def _song(t):
             if not t:
