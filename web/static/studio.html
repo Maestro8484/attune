@@ -891,7 +891,7 @@
               <div class="v"><input type="text" id="prefLocalRoot" placeholder="e.g. D:\Music">
                 <span class="hint">The folder your music sits under, spelled the way the
                   library stores it. Never guessed: left blank, this path style falls back
-                  to local paths and says so. Needs restart.</span>
+                  to local paths and says so.</span>
                 <span class="hint warn" id="envLocalRoot" hidden></span>
                 <span class="hint flavorReason">Only used when "how paths are written"
                   above is set to This PC.</span></div></div>
@@ -899,17 +899,17 @@
               <div class="v"><input type="text" id="prefUncRoot" placeholder="e.g. \\NAS\Music">
                 <span class="hint">Network path for playlists played on other devices on
                   the LAN. Never guessed - leave blank and this path style falls back to
-                  local paths until set. Needs restart.</span>
+                  local paths until set.</span>
                 <span class="hint warn" id="envUncRoot" hidden></span>
                 <span class="hint flavorReason">Only used when "how paths are written"
                   above is set to Network share.</span></div></div>
             <div class="prefrow sub"><span class="k">Plex server path</span>
               <div class="v"><input type="text" id="prefPlexRoot" placeholder="e.g. /music">
-                <span class="hint">Path prefix as your Plex server sees the library. Needs
-                  restart.</span>
+                <span class="hint">Path prefix as your Plex server sees the library.</span>
                 <span class="hint warn" id="envPlexRoot" hidden></span>
-                <span class="hint flavorReason">Only used when "how paths are written"
-                  above is set to Plex server path.</span></div></div>
+                <span class="hint flavorReason">For playlist files, only used when "how
+                  paths are written" above is set to Plex server path. Sending to Plex
+                  uses it too: set it under Preferences, Plex.</span></div></div>
             <div class="prefrow"><span class="k">USB copy layout</span>
               <div class="v"><select id="prefCopyLayout">
                   <option value="flat">Flat - plays in mix order</option>
@@ -968,6 +968,20 @@
                     <option value="artist">Artist</option>
                   </select></div></div>
             </div>
+            <div class="prefrow"><span class="k">Your music folder</span>
+              <div class="v"><span class="hint">Attune finds each song on Plex by where its
+                file is, so it needs the folder your music sits under twice: as this PC sees
+                it, and as your Plex server sees it. They are the same settings as the ones
+                under Playlists and export, and take effect when you save.</span></div></div>
+            <div class="prefrow sub"><span class="k">As this PC sees it</span>
+              <div class="v"><input type="text" id="prefPlexLocalRoot" placeholder="e.g. D:\Music">
+                <div class="hint" id="prefPlexLocalOffer" hidden></div></div></div>
+            <div class="prefrow sub"><span class="k">As Plex sees it</span>
+              <div class="v"><input type="text" id="prefPlexPlexRoot"
+                  placeholder="e.g. /music, or D:\Music if Plex runs on Windows">
+                <div class="hint" id="prefPlexPlexOffer" hidden></div>
+                <span class="hint">Press Test connection and pick a library, and Attune
+                  shows the folder Plex keeps it in.</span></div></div>
           </div>
           <div class="tabpage" data-page="mixing" hidden>
             <div class="prefrow"><span class="k">Engine</span>

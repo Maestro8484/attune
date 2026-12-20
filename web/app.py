@@ -2493,7 +2493,11 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         out = dict(settings=_public_settings(s), path=cfgmod.settings_path(),
                    version=app_version(),
                    restart_keys=sorted(cfgmod.RESTART_KEYS),
-                   env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
+                   env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)},
+                   # offered beside "As this PC sees it" in Preferences, Plex, with a
+                   # button; never applied by itself (ruling (a)). trim_settings drops it
+                   # for a paired laptop, like every other path.
+                   local_suggested=root_suggestion)
         if lan.caller(request) != "pc":
             out = lan.trim_settings(out)      # no paths or Plex address for the laptop
         return jsonify(**out)
@@ -2646,7 +2650,25 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             # Say it rather than reporting a save that did not happen. The old settings
             # are intact on disk; nothing was lost.
             return jsonify(ok=False, error=str(e)), 503
+        if any(k in patch for k in _ROOT_KEYS):
+            _apply_roots(s)
         return jsonify(ok=True, settings=_public_settings(s), needs_restart=needs_restart)
+
+    _ROOT_KEYS = ("local_library_root", "unc_library_root", "plex_library_root")
+
+    def _apply_roots(s):
+        """The three music folders take effect on Save, no restart (ISSUES.md row 148).
+        Every route holds this one mapper object, so its roots are changed in place, built
+        the same way startup builds them (a .env still wins). The Plex exporter cached
+        with the old roots is dropped, and the coverage count the export panel shows is
+        counted again; plexlists.py rebuilds its own lookup when it sees new roots."""
+        fresh = export.mapper_from_settings(s, cfg)
+        mapper.local_root, mapper.unc_root, mapper.plex_root = (
+            fresh.local_root, fresh.unc_root, fresh.plex_root)
+        plex_holder.clear()
+        root_coverage.clear()
+        root_coverage.update(mapper.coverage(eng.paths) if mapper.local_root
+                             else {"ok": 0, "total": len(eng.paths)})
 
     @app.post("/api/plex/test")
     def plex_test():
@@ -2993,7 +3015,8 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     plexlists = importlib.util.module_from_spec(pxl_spec)
     pxl_spec.loader.exec_module(plexlists)
     plexlists.register(app, {"eng": eng, "lib": lib, "locked": _locked, "get_px": _get_px,
-                             "mapper": mapper, "config_dir": cfgmod.config_dir})
+                             "mapper": mapper, "plex_key": export.plex_key,
+                             "config_dir": cfgmod.config_dir})
 
     # ---- mix recipes: named, saved mix-param bundles for Studio/Genius (recipes.py).
     # Registered after smartlists, before scanjob -- no ordering dependency on either,

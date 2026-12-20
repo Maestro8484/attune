@@ -135,9 +135,8 @@ LAN_PORT = 8780
 LAYOUT_KEYS = ("cols", "colsTrackOff", "colW", "secH", "secFold", "mixFilter")
 
 # keys that only take effect after the server process restarts
-RESTART_KEYS = {"db_path", "engine", "musicip_url",
-                "local_library_root", "unc_library_root", "plex_library_root",
-                "lan_open"}
+# (the three music-folder roots left this list 2026-12-20: Save applies them, ISSUES.md row 148)
+RESTART_KEYS = {"db_path", "engine", "musicip_url", "lan_open"}
 
 
 def config_dir():

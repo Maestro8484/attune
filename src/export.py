@@ -105,6 +105,15 @@ def load_env(explicit=None):
 
 
 # ----------------------------------------------------------------------- paths
+def plex_key(path):
+    """How two Plex file paths are compared: slashes one way, letters one case. Plex
+    keeps whatever its own operating system writes, and the person typing the Plex root
+    may not match it letter for letter, so an exact string test failed a song over a
+    slash or a capital (ISSUES.md rows 155 and 156). Two different songs whose paths
+    differ ONLY in case would collide here; on a music library that is not a real case."""
+    return (path or "").replace("\\", "/").casefold()
+
+
 class PathMapper:
     """Rewrite a local library path to a chosen flavor by swapping the root prefix.
 
@@ -127,7 +136,7 @@ class PathMapper:
     def __init__(self, local_root, unc_root=None, plex_root=None):
         self.local_root = (local_root or "").rstrip("\\/")
         self.unc_root = (unc_root or "").rstrip("\\/")
-        self.plex_root = (plex_root or "").rstrip("/")
+        self.plex_root = (plex_root or "").rstrip("\\/")
 
     def _relative(self, path):
         """Return the path tail *after* the library root, as forward-slash segments.
@@ -136,9 +145,9 @@ class PathMapper:
         docstring. Never returns the whole path as a "tail"."""
         if not self.local_root:
             raise ValueError(
-                "your local library root is not set, and Attune will not guess it. "
-                "Set it in Preferences, Advanced: it is the folder your music sits "
-                "under, spelled exactly the way the library stores it.")
+                "your music folder on this PC is not set, and Attune will not guess it. "
+                "Set it in Preferences, Plex (or Playlists and export): it is the folder "
+                "your music sits under, spelled exactly the way the library stores it.")
         norm = path.replace("\\", "/")
         root = self.local_root.replace("\\", "/")
         nl, rl = norm.lower(), root.lower()
@@ -163,15 +172,25 @@ class PathMapper:
         if not self.unc_root:
             raise ValueError("the network folder other players see is not set yet, "
                              "so playlist paths cannot point at it "
-                             "(Preferences, Advanced: UNC library root)")
+                             "(Preferences, Playlists and export: Network share path)")
         return self.unc_root + "\\" + self._relative(path).replace("/", "\\")
 
     def to_plex(self, path):
+        """The path Plex stores for this song. A Plex server on Windows writes its paths
+        with backslashes (D:\\Music\\...), one on a NAS or Linux with forward slashes
+        (/music/...), and the root the person typed says which: a root with a backslash
+        and no forward slash is a Windows one. Joining a Windows root with '/' gave
+        'D:\\Music/Abba/...', which never equals what that server reports (ISSUES.md row
+        156). Matching also goes through plex_key(), so a slash or a capital letter
+        cannot fail a song on its own."""
         if not self.plex_root:
-            raise ValueError("the library path your Plex server uses is not set yet, "
-                             "so playlist paths cannot point at it "
-                             "(Preferences, Advanced: Plex library root)")
-        return self.plex_root + "/" + self._relative(path)
+            raise ValueError("your music folder as Plex sees it is not set yet, "
+                             "so Attune cannot find your songs on Plex "
+                             "(Preferences, Plex: As Plex sees it)")
+        tail = self._relative(path)
+        if "\\" in self.plex_root and "/" not in self.plex_root:
+            return self.plex_root + "\\" + tail.replace("/", "\\")
+        return self.plex_root + "/" + tail
 
     def coverage(self, paths):
         """How many of `paths` this mapper can actually rewrite: {"ok": n, "total": n}.
@@ -350,7 +369,7 @@ class PlexExporter:
                     for prt in m.get("Part", []):
                         f = prt.get("file")
                         if f:
-                            index[f] = t["ratingKey"]
+                            index[plex_key(f)] = t["ratingKey"]
             start += len(meta)
             total = mc.get("totalSize", mc.get("size", 0))
             if progress:
@@ -673,7 +692,7 @@ class PlexExporter:
             self.build_index()
         keys, missed = [], []
         for p in local_paths:
-            rk = self._index.get(self.mapper.to_plex(p))
+            rk = self._index.get(plex_key(self.mapper.to_plex(p)))
             (keys.append(rk) if rk else missed.append(p))
         return keys, missed
 
@@ -794,7 +813,7 @@ def plex_from_settings(settings, env_cfg, mapper):
             "plex_machine_id": "machine id (from Test connection)"}
     missing = [label for key, label in need.items() if not settings.get(key)]
     if not mapper.plex_root:
-        missing.append("library path root")
+        missing.append("music folder as Plex sees it")
     if missing:
         raise SystemExit("Plex export needs a " + ", ".join(missing)
                          + " -- set it up in Preferences -> Plex.")
@@ -851,8 +870,13 @@ def probe_plex(url, token):
             raise PlexAuthError(str(e)) from e
         raise
     mc = identity.get("MediaContainer", {})
+    # "locations" is the folder (or folders) Plex keeps that library under, in Plex's own
+    # spelling. Preferences offers it for "As Plex sees it" with a button; it is never
+    # applied by itself (ruling (a), MORNING_REPORT 5.1: nothing here is guessed).
     libs = [{"key": str(d.get("key")), "title": d.get("title"),
-            "count": d.get("count")}
+            "count": d.get("count"),
+            "locations": [loc.get("path") for loc in (d.get("Location") or [])
+                          if isinstance(loc, dict) and loc.get("path")]}
            for d in sections.get("MediaContainer", {}).get("Directory", [])
            if d.get("type") == "artist"]
     # The server's own name comes from the ROOT endpoint, not /identity: observed against

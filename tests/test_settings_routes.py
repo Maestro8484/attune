@@ -391,3 +391,28 @@ def test_a_hand_edited_item_of_the_wrong_shape_is_not_handed_to_the_window(clien
 def test_the_layout_script_is_for_attunes_own_page_only(client):
     r = client.get("/api/window-layout", environ_base=LOCAL)
     assert r.headers.get("Cross-Origin-Resource-Policy") == "same-origin"
+
+
+# --------------------------------------------------- music folders apply on Save (row 148)
+
+def test_the_music_folders_take_effect_without_a_restart(client):
+    """Before 2026-12-20 the two folders a Plex push needs said "Needs restart", so a
+    stranger who filled them in and pressed Plex playlist still got "Plex is not set up"."""
+    lib_dir = os.path.dirname(client.get("/api/settings", environ_base=LOCAL)
+                              .get_json()["local_suggested"] + os.sep + "x")
+    r = client.post("/api/settings", environ_base=LOCAL,
+                    json={"local_library_root": lib_dir, "plex_library_root": "/music"})
+    body = r.get_json()
+    assert r.status_code == 200 and body["needs_restart"] == []
+    stats = client.get("/api/lib/stats", environ_base=LOCAL).get_json()
+    assert stats["roots"]["plex"] == "/music"
+    assert stats["roots"]["local"] == lib_dir
+    assert stats["root_coverage"]["ok"] == stats["root_coverage"]["total"] == 12
+    client.post("/api/settings", environ_base=LOCAL,
+                json={"local_library_root": "", "plex_library_root": ""})
+    assert client.get("/api/lib/stats", environ_base=LOCAL).get_json()["roots"]["plex"] == ""
+
+
+def test_the_pc_folder_offer_never_reaches_another_machine(client):
+    assert client.get("/api/settings", environ_base=LOCAL).get_json().get("local_suggested")
+    assert "local_suggested" not in client.get("/api/settings", environ_base=FOREIGN).get_json()

@@ -36,9 +36,10 @@ from flask import Blueprint, jsonify, request
 
 def register(app, ctx):
     """ctx: eng, lib, locked, get_px (-> PlexExporter, raises RuntimeError with a
-    sentence), mapper, config_dir (-> str)."""
+    sentence), mapper, plex_key (export.plex_key), config_dir (-> str)."""
     eng, lib, locked = ctx["eng"], ctx["lib"], ctx["locked"]
     get_px, mapper = ctx["get_px"], ctx["mapper"]
+    plex_key = ctx["plex_key"]           # export.plex_key: how two Plex paths are compared
     bp = Blueprint("plexlists", __name__)
     rev = {"n": -1, "map": {}}           # Plex file path -> pool index, rebuilt when the pool changes
 
@@ -49,15 +50,18 @@ def register(app, ctx):
         """Plex's path for every library song, mapped back to the song. Built with the
         same mapper the exports use, so a song matches here exactly when an export of it
         would land on the same file. About 21,000 string rewrites; rebuilt only when the
-        pool's size changes (a scan or a reload)."""
-        if rev["n"] != len(eng.paths):
+        pool's size changes (a scan or a reload), or when either music folder is changed
+        in Preferences, which now takes effect without a restart. Keys go through
+        plex_key(), the same comparison PlexExporter.match() uses."""
+        stamp = (len(eng.paths), mapper.local_root, mapper.plex_root)
+        if rev["n"] != stamp:
             m = {}
             for i, p in enumerate(eng.paths):
                 try:
-                    m[mapper.to_plex(p)] = i
+                    m[plex_key(mapper.to_plex(p))] = i
                 except ValueError:
                     pass
-            rev["map"], rev["n"] = m, len(eng.paths)
+            rev["map"], rev["n"] = m, stamp
         return rev["map"]
 
     def _rows(px, key):
@@ -70,7 +74,7 @@ def register(app, ctx):
         r = _reverse()
         rows, outside = [], 0
         for t in tracks:
-            i = r.get(t["file"])
+            i = r.get(plex_key(t["file"]))
             if i is not None and 0 <= i < lib.n:
                 row = lib.row(i)
             else:

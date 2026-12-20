@@ -171,6 +171,9 @@ const Prefs = (() => {
       $('prefLocalRoot').value = serverSettings.local_library_root || '';
       $('prefUncRoot').value = serverSettings.unc_library_root || '';
       $('prefPlexRoot').value = serverSettings.plex_library_root || '';
+      $('prefPlexLocalRoot').value = serverSettings.local_library_root || '';
+      $('prefPlexPlexRoot').value = serverSettings.plex_library_root || '';
+      localSuggested = j.local_suggested || '';
       $('prefScanLaunch').checked = !!serverSettings.scan_on_launch;
       $('prefWatch').checked = !!serverSettings.watch_folders;
       $('prefRatPlex').checked = serverSettings.ratings_to_plex !== false;
@@ -201,6 +204,7 @@ const Prefs = (() => {
         ? `Connected to ${serverSettings.plex_server_name}.` : '';
       plexTest = null;
       paintPlexSectionOptions(null);
+      paintRootOffers();
       $('prefSyncFolder').value = serverSettings.plex_sync_folder || '';
       $('prefSyncTitle').value = serverSettings.plex_sync_title || '';
       $('prefSyncOrder').value = serverSettings.plex_sync_order || 'folder';
@@ -371,6 +375,7 @@ const Prefs = (() => {
         ? `Connected to ${j.server_name}, ${found}`
         : `Connected, ${found}`;
       updatePlexSyncEnabled();
+      paintRootOffers();
     } catch (e) {
       // e.message is the server's own sentence (contract E4) — never the raw
       // exception, and never logged: nothing here touches console.*.
@@ -378,6 +383,64 @@ const Prefs = (() => {
       $('prefPlexTestMsg').textContent = e.message;
     }
   }
+  // Preferences, Plex: the two music folders a Plex push needs (ISSUES.md row 148).
+  // Each is the same setting as its twin under Playlists and export, kept in step as
+  // either is typed in. Attune OFFERS a value with a button and never fills one in by
+  // itself (ruling (a), MORNING_REPORT 5.1): the PC side offers the one folder the
+  // library is scanned from, or failing that the folder every song sits under; the
+  // Plex side offers the folder Plex reports for the chosen library after a test.
+  let localSuggested = '';
+  const ROOT_TWINS = [['prefLocalRoot', 'prefPlexLocalRoot'], ['prefPlexRoot', 'prefPlexPlexRoot']];
+  function paintRootOffers() {
+    const folders = collectFolders();
+    const pc = folders.length === 1 ? folders[0] : localSuggested;
+    paintOffer('prefPlexLocalOffer', 'prefPlexLocalRoot', pc, `Your music is under ${pc}.`);
+    let locs = [];
+    if (plexTest && plexTest.libraries) {
+      const lib = plexTest.libraries.find(l => String(l.key) === String($('prefPlexSection').value));
+      locs = (lib && lib.locations) || [];
+    }
+    // A library Plex keeps in more than one folder is matched under the folder they
+    // share, since Attune has one "As Plex sees it". Offering one of the folders alone
+    // would leave every song in the others unmatched (seen on a real server 2026-12-20:
+    // Albums and Singles under one parent). No shared folder: nothing is offered.
+    const plex = locs.length > 1 ? commonFolder(locs) : (locs[0] || '');
+    paintOffer('prefPlexPlexOffer', 'prefPlexPlexRoot', plex, locs.length > 1
+      ? `Plex keeps this library in ${locs.length} folders under ${plex}.`
+      : `Plex keeps this library in ${plex}.`);
+  }
+  function commonFolder(paths) {
+    const back = String.fromCharCode(92);
+    const sep = paths[0].includes('/') ? '/' : back;
+    const parts = paths.map(p => p.split(back).join('/').split('/'));
+    const out = [];
+    for (let i = 0; i < parts[0].length; i++) {
+      if (!parts.every(x => x[i] === parts[0][i])) break;
+      out.push(parts[0][i]);
+    }
+    return out.filter(Boolean).length ? out.join(sep) : '';
+  }
+  function paintOffer(boxId, inputId, offer, sentence) {
+    const box = $(boxId);
+    const show = !!offer && offer !== $(inputId).value.trim();
+    box.hidden = !show;
+    box.textContent = '';
+    if (!show) return;
+    box.append(sentence);
+    const row = document.createElement('div');
+    row.className = 'btnrow';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Use this';
+    b.onclick = () => setRoot(inputId, offer);
+    row.append(b);
+    box.append(row);
+  }
+  function setRoot(inputId, value) {
+    for (const id of ROOT_TWINS.find(pair => pair.includes(inputId))) $(id).value = value;
+    paintRootOffers();
+  }
+
   async function forgetPlex() {
     if (!confirm('Remove the saved Plex address and key?')) return;
     try { await jpost('/api/plex/forget', {}); }
@@ -441,6 +504,8 @@ const Prefs = (() => {
       const val = overrides[key];
       note.hidden = !val;
       input.classList.toggle('shadowed', !!val);
+      const twin = ROOT_TWINS.find(pair => pair[0] === inputId);
+      if (twin) $(twin[1]).classList.toggle('shadowed', !!val);
       if (val) note.textContent = `A .env file is setting this and wins over anything you `
         + `type here: currently "${val}". Remove it from .env to control this from `
         + `Preferences.`;
@@ -1359,7 +1424,11 @@ const Prefs = (() => {
       }
     };
     $('prefPlexTest').onclick = testPlex;
-    $('prefPlexSection').addEventListener('change', updatePlexSyncEnabled);
+    $('prefPlexSection').addEventListener('change', () => { updatePlexSyncEnabled(); paintRootOffers(); });
+    for (const [a, b] of ROOT_TWINS) {
+      $(a).addEventListener('input', () => { $(b).value = $(a).value; paintRootOffers(); });
+      $(b).addEventListener('input', () => { $(a).value = $(b).value; paintRootOffers(); });
+    }
     $('syncFolderBrowse').onclick = async () => {
       const p = await pickFolder($('prefSyncFolder').value.trim());
       if (p) $('prefSyncFolder').value = p;

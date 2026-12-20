@@ -21,6 +21,7 @@ from flask import Flask, request
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.join(HERE, "..", "web", "plexlists.py")
 LANACCESS = os.path.join(HERE, "..", "web", "lanaccess.py")
+EXPORT = os.path.join(HERE, "..", "src", "export.py")
 ROOT = "/music/lib"
 LOCAL = {"REMOTE_ADDR": "127.0.0.1"}
 FOREIGN = {"REMOTE_ADDR": "192.168.1.77"}
@@ -113,6 +114,8 @@ class FakePlex:
 
 
 class Mapper:
+    local_root, plex_root = ROOT, ROOT
+
     def to_plex(self, p):
         return p                 # the fake library's paths already are Plex's
 
@@ -128,6 +131,13 @@ class Lib:
         return {"i": i, "title": f"song{i + 1}", "seconds": 60}
 
 
+def _plex_key():
+    spec = importlib.util.spec_from_file_location("attune_export_pl", EXPORT)
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    return ex.plex_key
+
+
 @pytest.fixture()
 def env(tmp_path):
     spec = importlib.util.spec_from_file_location("attune_plexlists_t", MOD)
@@ -137,6 +147,7 @@ def env(tmp_path):
     px = FakePlex()
     mod.register(app, {"eng": Eng(), "lib": Lib(), "locked": lambda f: f,
                        "get_px": lambda: px, "mapper": Mapper(),
+                       "plex_key": _plex_key(),
                        "config_dir": lambda: str(tmp_path)})
     # The real guard in front, as web/app.py puts it: the routes read its verdict
     # (request.environ["attune.caller"]) rather than the caller's address.

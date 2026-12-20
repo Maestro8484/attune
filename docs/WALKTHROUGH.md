@@ -141,9 +141,11 @@ the choice you made is enabled.
 
 ## 3. A mix into Plex, and keeping a folder mirrored
 
-You need your Plex server's address and a Plex key. The address you know. The key is the one
-thing in this whole app you can't read off your own screen, which is why there's a button
-that takes you to Plex's own instructions.
+You need your Plex server's address, a Plex key, and the folder your music sits under, both as
+this PC sees it and as Plex sees it. The address you know. The key is the one thing in this
+whole app you can't read off your own screen, which is why there's a button that takes you to
+Plex's own instructions. The folders matter because Attune finds each song on Plex by where
+its file is, so Plex has to be looking at the same files, in the same folders.
 
 ### Set it up once
 
@@ -161,7 +163,14 @@ that takes you to Plex's own instructions.
    sentence saying so. They are deliberately different, so you know which to fix.
 5. **Library** now fills with the real names of the music libraries on that server. Pick
    yours.
-6. Press **Save**.
+6. **Your music folder**, further down the same section: **As this PC sees it** and **As Plex
+   sees it**. Attune offers each one with a **Use this** button when it can tell (the PC side
+   from the folder your library is scanned from, the Plex side from what Plex says it keeps
+   the library in), and never fills either in by itself. A Plex server on Windows writes
+   something like `D:\Music`; one on a NAS writes something like `/volume1/music`. These are
+   the same two settings as **This PC path** and **Plex server path** under Playlists and
+   export.
+7. Press **Save**. Everything takes effect straight away, with no restart.
 
 The key is stored on your machine and is never shown in any log, any playlist, or any page
 Attune serves.
@@ -171,8 +180,9 @@ Attune serves.
 Make a mix, then press **Plex playlist** in the SEND TO bar. One click, nothing to fill in.
 The bar answers with **On Plex now**, the playlist's name and a count like
 **23 of 25 songs, 2 not found on Plex**. "Not found" means Plex doesn't have those tracks,
-usually because it hasn't scanned them yet. If Plex isn't set up yet, the button opens
-Preferences, Plex, instead.
+either because it hasn't scanned them yet or because they sit outside **Your music folder**.
+If every song comes back not found, check the two folders in Preferences, Plex, before
+rescanning anything. If Plex isn't set up yet, the button opens Preferences, Plex, instead.
 
 Plex only knows about files it has scanned. **Rescan Plex library**, under **More...**, asks
 it to go and look.
