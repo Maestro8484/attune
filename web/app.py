@@ -1631,11 +1631,16 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
 
         overrides = _weight_overrides()
         effective = {k: overrides.get(k, eng.w.get(k)) for k in SLIDER_KEYS}
-        trace = _trace("mix", report, picks_i, size, cinfo, min_fit, stop=stop, head=[i],
-                       seeds=[i],
-                       flow=(request.args.get("flow") or "").lower() in ("1", "true", "on"),
-                       variety=(request.args.get("variety") or "").lower() in ("1", "true", "on"),
-                       walk_asked=report.get("walk_asked"))
+        # The trace's "say" (which ingredient carried the list) scores the seed again, so it
+        # runs under the same dials the mix ran under. It used to run under the saved ones:
+        # a mix asked with the year dial at 0 was told year carried a fifth of it
+        # (2026-12-19, tests/test_say_follows_the_dials.py).
+        trace = _with_weights(overrides, lambda: _trace(
+            "mix", report, picks_i, size, cinfo, min_fit, stop=stop, head=[i],
+            seeds=[i],
+            flow=(request.args.get("flow") or "").lower() in ("1", "true", "on"),
+            variety=(request.args.get("variety") or "").lower() in ("1", "true", "on"),
+            walk_asked=report.get("walk_asked")))
         return jsonify(seed=labels[i], seed_i=i, tracks=tracks, weights=effective,
                        stop=stop, collection=cinfo, trace=trace)
 
@@ -2889,6 +2894,9 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     applog.register(app, {"config_dir": cfgmod.config_dir})
     # ==================================================================================
 
+    # The first mix's one-time work, started now that everything above has loaded, so the
+    # first mix does not wait for it (web/libreload.py start_warm, 2026-12-19).
+    libreload.start_warm(eng)
     return app
 
 

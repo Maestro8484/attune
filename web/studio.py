@@ -31,7 +31,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 
-from flask import Blueprint, Response, jsonify, request, send_file
+from flask import Blueprint, Response, has_request_context, jsonify, request, send_file
 
 # ----------------------------------------------------------------------- helpers
 
@@ -514,7 +514,16 @@ class LibraryIndex:
         self.f_all[i] = f"{self.f_artist[i]} {self.f_album[i]} {self.f_title[i]}"
         self._trackno.pop(i, None)
 
-    def row(self, i, with_trackno=True):
+    def row(self, i, with_trackno=None):
+        # The Track column is off in the window unless someone turns it on (since
+        # 2026-09-22), and its number is the one thing in a row that is not in RAM: it is
+        # read from the song file's tags, about 9 ms a file the first time. A window that is
+        # not showing the column says so with tn=0 on the request, and the read is skipped:
+        # a page of 200 unseen songs went from about 1.9 s to 35 ms (2026-12-19,
+        # tests/test_track_number_on_request.py). Any caller that does not say gets the
+        # number, as before.
+        if with_trackno is None:
+            with_trackno = not (has_request_context() and request.args.get("tn") == "0")
         return {
             "i": i,
             "track": self.trackno(i) if with_trackno else 0,

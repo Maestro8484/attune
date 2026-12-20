@@ -5,6 +5,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed (2026-12-19, faster, and every list the same)
+
+Timed on a library of 21,183 songs, and on a made-up one of 511,440 built from it to see what a very large library does. Before and after, 709 mixes, radio batches, blends, adventures and list pages were compared song for song and score for score: none moved.
+
+- **Library pages come up at once.** Every page of the song list used to open all 200 of its song files to read the track number, for a column that has been hidden unless you turn it on since September. A page of songs not looked at before took 1.5 to 2 seconds. It now takes about 20 milliseconds. Turn the Track column on (right-click the column headings) and the numbers are read then, as before.
+- **A new mix appears sooner, for the same reason.** Its 100 songs were each opened for that hidden number, about 0.7 seconds on top of making the mix. That is now a few milliseconds.
+- **The first mix after opening Attune no longer makes you wait.** It used to take about 1.5 seconds, because one table was built the first time it was needed. That table is now built as soon as the library has loaded, and built in a third of the time.
+- **Every mix is made faster:** about 60 milliseconds down to about 10 on 21,000 songs, and 1.2 seconds down to about a quarter of a second on 511,000.
+- **Adventure is faster:** 0.57 seconds down to 0.10, and 14 seconds down to under 3 on 511,000 songs.
+- **A very large library needs far less memory for its first mix:** on 511,000 songs it took 35 seconds and 21 GB; it now takes under a second, and the most Attune holds at any point is 9 GB, while the library loads.
+
+### Fixed (2026-12-19)
+
+- **"What drove this list" now follows the dials you moved.** A mix made with a dial moved (year turned down to 0, say) was made correctly, but the shares shown for it were worked out with the dials where they were saved, so it could say year carried a fifth of a list that year had no part in.
+
 ## [0.2.3] - 2026-12-19
 
 ### Added (2026-12-19, the window says which version it is)

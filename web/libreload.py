@@ -85,6 +85,16 @@ def build_engine_bundle(hybrid_mod, eng_iface_mod, db_path, engine_name, musicip
     return hybrid_eng, labels, labels_lc, active
 
 
+def start_warm(eng):
+    """Build, off to the side, what the first mix would otherwise build while the listener
+    waits: 1.2 s of a 1.6 s first mix on 21,000 songs, measured 2026-12-19. Called once the
+    library is fully loaded (the end of create_app, and after a reload's swap), not while it
+    loads: started earlier it competed with the load and the window came up later."""
+    warm = getattr(eng, "warm", None)
+    if warm is not None:
+        threading.Thread(target=warm, daemon=True, name="attune-warm").start()
+
+
 class ReloadJob:
     """At most one reload runs at a time; status is read lock-free (plain-attribute
     reads, GIL-safe, matching scanjob.py's own documented style)."""
@@ -151,6 +161,7 @@ class ReloadJob:
                 if audioinfo is not None:
                     audioinfo.reload()
                 self.new_count = len(eng.paths)
+            start_warm(ctx["eng"])
         except (Exception, SystemExit) as e:
             self.error = str(e)
         finally:

@@ -26,7 +26,8 @@ features (scan.py analyze); with lib active the pool is the clap∩librosa inter
 If CLAP is absent, use the librosa engine in mixer.py.
 """
 from __future__ import annotations
-import copy, os, json, re, sqlite3, pathlib
+import copy, os, json, re, sqlite3, pathlib, threading
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 # V2 — the recipe that came out ahead in the partly blind listening test (human_ratings.md,
@@ -380,6 +381,15 @@ def _load_head(path=None):
     return h if ok else None
 
 
+_HEAD_ROWS, _HEAD_THREADS = 64, 8
+_SPACES_LOCK = threading.Lock()     # one fingerprint table is built at a time: see _clap_matrix
+
+
+def _gelu_rows(blk):
+    """The tanh form of GELU over a block of rows, written back into the block."""
+    blk[:] = 0.5 * blk * (1.0 + np.tanh(0.7978845608028654 * (blk + 0.044715 * blk ** 3)))
+
+
 def _apply_head(h, X, L=None):
     """Run the head over fingerprints X (rows), with numpy alone: subtract the mean the head
     was trained with, make each row length 1, one hidden layer with the tanh form of GELU,
@@ -399,9 +409,24 @@ def _apply_head(h, X, L=None):
         LZ = np.clip((L.astype(np.float32) - h["lib_mu"]) / sd, -c, c).astype(np.float32)
         LZ[~np.isfinite(LZ)] = 0.0
         Xc = np.hstack([Xc, LZ])
-    a = Xc @ h["w1"].T + h["b1"]
-    a = 0.5 * a * (1.0 + np.tanh(0.7978845608028654 * (a + 0.044715 * a ** 3)))
+    a = Xc @ h["w1"].T
+    a += h["b1"]
+    del Xc
+    # The curve treats every number on its own, so it is done a few rows at a time, in place,
+    # on several threads: the same bits as the one whole-table line it replaces, in a third of
+    # the time and without four more tables the size of `a` (2026-12-19; measured in
+    # _build-log/vetting/head-probe-*.txt, held by tests/test_head_same_numbers.py). The two
+    # matrix products stay whole: cut into row blocks they move the 7th decimal place.
+    cuts = [a[i:i + _HEAD_ROWS] for i in range(0, a.shape[0], _HEAD_ROWS)]
+    workers = min(_HEAD_THREADS, os.cpu_count() or 1, len(cuts))
+    if workers > 1:
+        with ThreadPoolExecutor(workers) as ex:
+            list(ex.map(_gelu_rows, cuts))
+    else:
+        for blk in cuts:
+            _gelu_rows(blk)
     y = a @ h["w2"].T + h["b2"]
+    del a
     return (y / np.maximum(np.linalg.norm(y, axis=1, keepdims=True), 1e-9)).astype(np.float32)
 
 
@@ -817,6 +842,16 @@ class HybridEngine:
         if name == "raw" or self.X.shape[0] < 2:
             return self.X
         M = self._spaces.get(name)
+        if M is not None:
+            return M
+        # One builder at a time: warm() builds this in the background when the library loads,
+        # and a first mix that arrives meanwhile waits for that table instead of making a
+        # second one beside it.
+        with _SPACES_LOCK:
+            return self._build_clap_matrix(name)
+
+    def _build_clap_matrix(self, name):
+        M = self._spaces.get(name)
         if M is None and name == "head":
             if self._head is None or self._head["mean"].shape[0] != self.X.shape[1]:
                 raise ValueError("clap_space 'head' needs the head file models/sound_head.npz, "
@@ -836,6 +871,20 @@ class HybridEngine:
             M = (Xc / nrm).astype(np.float32)
             self._spaces[name] = M
         return M
+
+    def warm(self):
+        """Build now what the first mix would otherwise build while the listener waits: the
+        fingerprint table in the space this profile scores in, and the lookups the genre and
+        artist terms read. The same numbers a first mix would have made, made earlier; the
+        window's loader calls this on a background thread (web/libreload.py). Never raises."""
+        try:
+            if self.clap_space != "raw":
+                self._clap_matrix(self.clap_space)
+            for name in ("genre_tags", "genre_fams", "artist_ids"):
+                if getattr(self, name, None) is not None:
+                    self._rows_index(name)
+        except Exception:
+            pass
 
     def _load_earfeel(self, path=None):
         """The Earfeel scores: one per unit per song (Pulse, Glow, Heat, Voice, Grain in the
@@ -931,17 +980,60 @@ class HybridEngine:
                         -np.abs(self.earfeel - self.earfeel[si]).mean(axis=1).astype(np.float64)))
         return out
 
+    def _rows_index(self, name):
+        """The per-song list `name` (genre_tags, genre_fams, artist_ids) as three arrays, so a
+        term over the whole pool is array work and not a Python loop over every song: (codes,
+        bounds, vocab), every member of every song's row as a small whole number, row after
+        row; bounds[i]:bounds[i+1] is song i's slice of codes; vocab maps a member to its
+        number. Built on first use and kept for as long as the attribute is the same list
+        object; a copy that replaces the list (without_catalog) gets its own."""
+        rows = getattr(self, name)
+        cache = self.__dict__.setdefault("_rows_cache", {})
+        hit = cache.get(name)
+        if hit is not None and hit[0] is rows:
+            return hit[1]
+        vocab, codes, bounds = {}, [], [0]
+        for r in rows:
+            for t in r:
+                c = vocab.get(t)
+                if c is None:
+                    c = vocab[t] = len(vocab)
+                codes.append(c)
+            bounds.append(len(codes))
+        out = (np.asarray(codes, np.int64), np.asarray(bounds, np.int64), vocab)
+        cache[name] = (rows, out)
+        return out
+
+    def _shared_count(self, name, seed_row):
+        """For every song, how many members of its `name` row are also in `seed_row`."""
+        codes, bounds, vocab = self._rows_index(name)
+        flag = np.zeros(len(vocab) + 1, np.int64)
+        for t in seed_row:
+            c = vocab.get(t)
+            if c is not None:
+                flag[c] = 1
+        run = np.concatenate(([0], np.cumsum(flag[codes])))
+        return run[bounds[1:]] - run[bounds[:-1]]
+
     def _genre_closeness(self, si):
         """The genre ingredient over the pool for one seed, 0 to 1. Shared tags over all tags
         (Jaccard), as V2 was eared. With family_credit above 0 and a family map loaded, a
         song that shares a family with the seed gets that share of whatever credit its
-        tags left unclaimed; see the note on family_credit at the top of this file."""
+        tags left unclaimed; see the note on family_credit at the top of this file.
+
+        Array work since 2026-12-19, the same numbers bit for bit as the loop it replaced
+        (len(st & g) / len(st | g) per song, 0.0 when either side has no tag):
+        tests/test_terms_same_numbers.py holds the loop and compares."""
         st = self.genre_tags[si]
-        jac = np.array([len(st & g) / len(st | g) if st and g else 0.0
-                        for g in self.genre_tags])
+        if st:
+            shared = self._shared_count("genre_tags", st)
+            _codes, bounds, _vocab = self._rows_index("genre_tags")
+            # all tags = the seed's + the song's - the shared ones; never 0 while the seed has one
+            jac = shared / (len(st) + np.diff(bounds) - shared)
+        else:
+            jac = np.zeros(len(self.genre_tags))
         if self.family_credit and self.genre_fams is not None:
-            sf = self.genre_fams[si]
-            fam = np.array([1.0 if sf & g else 0.0 for g in self.genre_fams])
+            fam = (self._shared_count("genre_fams", self.genre_fams[si]) > 0).astype(np.float64)
             jac = jac + self.family_credit * (1.0 - jac) * fam
         return jac
 
@@ -1047,6 +1139,7 @@ class HybridEngine:
         file's own year, no recording or artist ids. The A side of the catalog ear test."""
         e = copy.copy(self)
         e.w = dict(self.w)                 # a copy's weights are its own
+        e._rows_cache = {}                 # and so are the arrays built from the lists below
         e.genre_tags = [_tags(self.meta.get(p, {}).get("genre")) for p in self.paths]
         e.year = np.array([self.meta.get(p, {}).get("year") or 0 for p in self.paths], float)
         e.recording = [None] * len(self.paths)
@@ -1064,8 +1157,20 @@ class HybridEngine:
             for b, sc in self.similar.get(a, {}).items():
                 if sc > near.get(b, 0.0):
                     near[b] = sc
-        return np.array([max((near.get(a, 0.0) for a in ids), default=0.0)
-                         for ids in self.artist_ids])
+        # Per song, the best of its artists' numbers in `near`, 0.0 for a song with no artist id.
+        # Array work since 2026-12-19, the same numbers bit for bit as the loop it replaced
+        # (max(near.get(a, 0.0) for a in ids) per song): tests/test_terms_same_numbers.py.
+        codes, bounds, vocab = self._rows_index("artist_ids")
+        by_code = np.zeros(len(vocab) + 1)
+        for a, sc in near.items():
+            c = vocab.get(a)
+            if c is not None:
+                by_code[c] = sc
+        out = np.zeros(len(self.artist_ids))
+        has = bounds[:-1] < bounds[1:]
+        if has.any():
+            out[has] = np.maximum.reduceat(by_code[codes], bounds[:-1][has])
+        return out
 
     def resolve(self, seed):
         if seed in self.idx:
@@ -1432,7 +1537,7 @@ class HybridEngine:
         return v / n if n > 1e-9 else v
 
     def mix_from_vector(self, q, size=25, artist_spacing=3, exclude=None, allowed=None,
-                        min_fit=None, report=None, floor=None):
+                        min_fit=None, report=None, floor=None, _x64=None):
         """Rank the pool by cosine similarity to an arbitrary CLAP-space query vector
         `q` (e.g. a Rocchio-refined vector from refine()), instead of a library seed.
         Same top-K + artist-spacing behaviour as mix(). `exclude` is an optional
@@ -1442,7 +1547,11 @@ class HybridEngine:
         qn = self._unit(q)
         if np.linalg.norm(qn) < 1e-9:
             raise ValueError("zero query vector")
-        s = self.X @ qn
+        # numpy turns the whole fingerprint table into 64-bit numbers to multiply it by the
+        # 64-bit query, every call. A caller that asks many times in a row (adventure) makes
+        # that copy once and hands it in as _x64: the same numbers, 22 ms less a call on
+        # 21,000 songs.
+        s = (self.X if _x64 is None else _x64) @ qn
         order = np.argsort(-s)
         excl = set()
         for e in (exclude or []):
@@ -1569,12 +1678,13 @@ class HybridEngine:
         recent = [self.artist[ia]]
         skipped, strongest_left, fit_of = 0, None, {}
         ran_out = False
+        x64 = self.X.astype(np.float64)             # once, not once a stop: see mix_from_vector
         for t in np.linspace(0.0, 1.0, size)[1:-1]:
             wp = (1.0 - t) * va + t * vb
             if steer is not None:
                 wp = self._unit(wp) + steer
             cands = self.mix_from_vector(wp, size=artist_spacing + 1, exclude=used,
-                                         allowed=allowed)
+                                         allowed=allowed, _x64=x64)
             if not cands:
                 ran_out = True                     # the pool has no unused song left
                 break

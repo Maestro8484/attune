@@ -56,8 +56,31 @@ const S = {
 };
 
 /* ------------------------------------------------------------------ net */
+/* The Track column is off unless someone turns it on, and its number is the one thing in a
+   row the server does not hold: it reads it out of each song file's tags, 200 files a page.
+   So a request for rows says when the column is not shown (tn=0) and the server skips the
+   read. Turning the column on fetches the numbers for the rows on screen (fillTrackNos). */
+const ROW_ROUTES = ['/api/lib/tracks', '/api/lib/rows', '/api/lib/folders', '/api/collection/open',
+                    '/api/smartlist/open', '/api/playlist', '/api/plex/list'];
+function rowsUrl(url, trackShown) {
+  const path = url.split('?')[0];
+  if (trackShown || !ROW_ROUTES.includes(path) || /[?&]tn=/.test(url)) return url;
+  return url + (url.includes('?') ? '&' : '?') + 'tn=0';
+}
+function trackShown() {
+  try { return visCols.has('track'); } catch (e) { return true; }   // before the columns are read
+}
+async function fillTrackNos(rows) {
+  const need = (rows || []).filter(r => r && Number.isInteger(r.i) && r.i >= 0 && !r.track);
+  for (let k = 0; k < need.length; k += 400) {
+    const part = need.slice(k, k + 400);
+    const j = await jget('/api/lib/rows?' + part.map(r => `i=${r.i}`).join('&'));
+    const by = new Map((j.rows || []).map(r => [r.i, r.track]));
+    for (const r of part) if (by.get(r.i)) r.track = by.get(r.i);
+  }
+}
 async function jget(url) {
-  const r = await fetch(url);
+  const r = await fetch(rowsUrl(url, trackShown()));
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
@@ -3251,12 +3274,16 @@ function bindEvents() {
     e.preventDefault();
     openColMenu(e.clientX, e.clientY);
   });
-  $('colMenu').addEventListener('click', e => {
+  $('colMenu').addEventListener('click', async e => {
     const li = e.target.closest('li[data-col]'); if (!li) return;
     const c = li.dataset.col;
     if (visCols.has(c)) { if (visCols.size > 2) visCols.delete(c); }
     else visCols.add(c);
     store.set('cols', [...visCols]);
+    // rows fetched while Track was off carry no track number: fetch them now
+    if (c === 'track' && visCols.has('track')) {
+      try { await fillTrackNos(S.rows); } catch (err) { /* the column shows blank */ }
+    }
     renderHead();
     renderRows(S.rows, { seed: S.seed });
     openColMenu(parseInt($('colMenu').style.left), parseInt($('colMenu').style.top));
