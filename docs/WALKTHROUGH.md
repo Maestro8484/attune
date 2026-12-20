@@ -76,7 +76,9 @@ Two tick boxes underneath:
 Change one, press Create Mix again, listen. That's the whole loop. Nothing here is a number
 to get right; it is a dial to turn until it sounds like what you wanted.
 
-**What MusicIP is for.** MusicIP Mixer is an older playlist program (2008). If you still have it, Attune can ask it to pick the songs and show its list in Attune's window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then in Attune open Preferences, Mixing, Engine and choose MusicIP. Without MusicIP nothing is missing: Attune picks with its own engine.
+**Only songs where**, in the **Options** panel under **Draw from**, holds a mix to part of your library: a span of years, songs you rated so many stars or more, any of several genres, or the rules of one of your auto-playlists. The line under the fields counts the songs that pass as you fill them in. The song you start from doesn't have to pass: it sets the sound, sits at the top of the list marked as outside the filter, and is left out of what you save or send.
+
+**What MusicIP is for.** MusicIP Mixer is an older playlist program (2005 to 2010). If you still have it, Attune can ask it to pick the songs and show its list in Attune's window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then in Attune open Preferences, Mixing, Engine and choose MusicIP. Without MusicIP nothing is missing: Attune picks with its own engine.
 
 **If you still run MusicIP** and have picked it as the engine, this panel is replaced by
 MusicIP's own two knobs, **Similarity** and **Variety**, because those are the ones the old

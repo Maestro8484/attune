@@ -45,7 +45,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 
 ## Get it
 
-1. Download **AttuneSetup-0.2.3.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
+1. Download **AttuneSetup-0.2.4.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
    It's a big download, about 450 MB, and it takes about 900 MB of disk once installed.
 2. Run it. It installs for you alone, in your own user folder, so Windows won't ask for an
    administrator password.
@@ -62,7 +62,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
 
 ```
-Get-FileHash .\AttuneSetup-0.2.3.exe -Algorithm SHA256
+Get-FileHash .\AttuneSetup-0.2.4.exe -Algorithm SHA256
 ```
 
 ### First run
@@ -102,6 +102,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
   lately if it can, then something you rated highly, then anything analysed.
 - **Recipes.** Save a set of mix settings under a name and use it again.
 - **Auto-Playlists.** Rules instead of a starting song: artist, genre, year, rating, tempo and more.
+- **Only songs where.** Hold a mix to a span of years, to songs you rated so many stars or more, to some of your genres, or to the rules of an auto-playlist. Attune picks the closest songs that pass, and counts how many do before you make the mix.
 - **The list is the playlist.** Every mix, queue and playlist is numbered in play order.
   Drag songs to re-order them, then **Play**, **Save as new** or **Save** from the bar above
   the list, or send it from the **SEND TO** bar beneath it: **Plex playlist** or
@@ -339,7 +340,7 @@ Details, with the file and the function behind each claim, in [docs/PRIVACY.md](
 
 ## Status and limits
 
-Attune is at version 0.2.3. It's the app its author uses every day on a library of over twenty thousand
+Attune is at version 0.2.4. It's the app its author uses every day on a library of over twenty thousand
 tracks. Expect rough edges.
 
 - **Coming from 0.1?** Install over the top. Your library, playlists and settings carry on,
