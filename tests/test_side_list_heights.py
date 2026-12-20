@@ -116,7 +116,8 @@ def test_every_side_list_has_a_heading_that_folds_it():
         assert re.search(r'class="grouphead foldhead" data-fold="%s"' % lid, html), lid
         assert "body.fold-%s #%s" % (lid, lid) in css, lid
         assert 'body.fold-%s .secsplit[data-for="%s"]' % (lid, lid) in css, lid
-    assert "body.fold-plList .plFilterRow" in css, "the find field folds with Playlists"
+    assert ".plFilterRow" not in css.split("body.fold-slList #slList")[1].split("{")[0], (
+        "the find field narrows On Plex too, so it stays when Playlists is folded")
 
 
 def test_an_empty_section_is_its_heading_only():

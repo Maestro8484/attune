@@ -315,7 +315,7 @@ def test_saving_the_layout_touches_nothing_else(client):
     client.post("/api/settings", json={"window_layout": {"colW": {"title": 200}}},
                 environ_base=LOCAL)
     after = _stored(client)
-    assert after["window_layout"] == {"colW": {"title": 200}}
+    assert after["window_layout"]["colW"] == {"title": 200}
     for k, v in before.items():
         if k != "window_layout":
             assert after[k] == v
@@ -353,3 +353,41 @@ def test_a_hand_edited_layout_only_gives_back_what_a_layout_holds(client):
     with open(_settings_file(client), "w", encoding="utf-8") as fh:
         json.dump(s, fh)
     assert _layout_from_script(client) == {}
+
+
+def test_a_layout_save_is_laid_over_what_is_kept_not_in_its_place(client):
+    """A window that started while the settings file could not be read holds an empty
+    layout; its first save must not wipe what was kept before."""
+    client.post("/api/settings", json={"window_layout": {"colW": {"title": 311},
+                "secH": {"plList": 220}}}, environ_base=LOCAL)
+    client.post("/api/settings", json={"window_layout": {"cols": ["title"],
+                "colsTrackOff": True}}, environ_base=LOCAL)
+    got = _layout_from_script(client)
+    assert got["colW"] == {"title": 311} and got["secH"] == {"plList": 220}
+    assert got["cols"] == ["title"]
+
+
+@pytest.mark.parametrize("bad", [
+    {"cols": 5}, {"cols": [1, 2]}, {"colW": None}, {"colW": {"title": "wide"}},
+    {"secH": None}, {"secH": {"plList": 1000000000}}, {"secFold": "plList"},
+    {"mixFilter": 7}, {"colsTrackOff": "yes"}, {"colW": {"title": True}},
+])
+def test_a_layout_item_of_the_wrong_shape_is_refused(client, bad):
+    before = _layout_from_script(client)
+    r = client.post("/api/settings", json={"window_layout": bad}, environ_base=LOCAL)
+    assert r.status_code == 400
+    assert _layout_from_script(client) == before
+
+
+def test_a_hand_edited_item_of_the_wrong_shape_is_not_handed_to_the_window(client):
+    client.post("/api/settings", json={}, environ_base=LOCAL)
+    s = _stored(client)
+    s["window_layout"] = {"cols": 5, "secH": None, "colW": {"title": 150}}
+    with open(_settings_file(client), "w", encoding="utf-8") as fh:
+        json.dump(s, fh)
+    assert _layout_from_script(client) == {"colW": {"title": 150}}
+
+
+def test_the_layout_script_is_for_attunes_own_page_only(client):
+    r = client.get("/api/window-layout", environ_base=LOCAL)
+    assert r.headers.get("Cross-Origin-Resource-Policy") == "same-origin"

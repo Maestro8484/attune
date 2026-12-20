@@ -2489,6 +2489,20 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                        restart_keys=sorted(cfgmod.RESTART_KEYS),
                        env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
 
+    def _layout_shape_ok(key, value):
+        """Is this layout item the shape the window expects? Lists of names, sizes by
+        name (whole pixels, a sane number of them), a yes/no, a set of filter fields."""
+        def names(v):
+            return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+        def sizes(v):
+            return isinstance(v, dict) and all(
+                isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 10000
+                for n in v.values())
+        return {"cols": names, "secFold": names, "colW": sizes, "secH": sizes,
+                "colsTrackOff": lambda v: isinstance(v, bool),
+                "mixFilter": lambda v: isinstance(v, dict)}[key](value)
+
     @app.get("/api/window-layout")
     def layout_js():
         """The saved window layout as a script the page loads BEFORE studio.js, so the
@@ -2499,10 +2513,17 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         lay = cfgmod.load().get("window_layout")
         if not isinstance(lay, dict):
             lay = {}
-        lay = {k: v for k, v in lay.items() if k in cfgmod.LAYOUT_KEYS}
+        # An item of the wrong shape is left out, so the window falls back to its own
+        # default for it. Handed over as-is, a hand-edited "cols": 5 stopped the page's
+        # script at its first lines and left a dead window on every start.
+        lay = {k: v for k, v in lay.items()
+               if k in cfgmod.LAYOUT_KEYS and _layout_shape_ok(k, v)}
         r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";",
                      mimetype="text/javascript")
         r.headers["Cache-Control"] = "no-store"
+        # A script can be pulled into any web page by its address. This tells the browser
+        # to hand it to Attune's own page only.
+        r.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         return r
 
     @app.post("/api/settings")
@@ -2589,8 +2610,15 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             lay = patch["window_layout"]
             if (not isinstance(lay, dict)
                     or any(k not in cfgmod.LAYOUT_KEYS for k in lay)
+                    or not all(_layout_shape_ok(k, v) for k, v in lay.items())
                     or len(json.dumps(lay)) > 20000):
                 return jsonify(ok=False, error="window_layout is not a window layout"), 400
+            # Laid over what is stored, never in its place. A window that started while the
+            # settings file could not be read holds an empty layout, and its first save
+            # would otherwise wipe every width, height and fold kept before (cold read,
+            # 2026-12-20). The window never needs to take an item away.
+            stored = cfgmod.load().get("window_layout")
+            patch["window_layout"] = {**(stored if isinstance(stored, dict) else {}), **lay}
         if any(k in patch for k in _PLEX_KEYS):
             plex_holder.clear()
         try:

@@ -33,9 +33,13 @@ function sendKept() {
 }
 const store = {
   get(k, dflt) {
+    // The browser's own copy first: a browser on another computer keeps its own layout,
+    // and the installed window never has one at start, so it takes the settings file's.
+    let v = null;
+    try { v = localStorage.getItem('attune.' + k); } catch {}
+    if (v !== null) { try { return JSON.parse(v); } catch { return dflt; } }
     if (KEPT.includes(k) && Object.prototype.hasOwnProperty.call(kept, k)) return kept[k];
-    try { const v = localStorage.getItem('attune.' + k);
-      return v === null ? dflt : JSON.parse(v); } catch { return dflt; }
+    return dflt;
   },
   set(k, v) {
     try { localStorage.setItem('attune.' + k, JSON.stringify(v)); } catch {}
@@ -1131,6 +1135,9 @@ function initSecFold() {
   document.querySelectorAll('.foldhead[data-fold]').forEach(h => {
     h.addEventListener('click', e => {
       if (e.target.closest('.addbtn')) return;        // the + on Auto-Playlists is its own button
+      const ul = $(h.dataset.fold);
+      // nothing in it, nothing to fold: shut unseen, the first thing added would not show
+      if (ul && ul.querySelector('.empty-tree') && !secFold.includes(h.dataset.fold)) return;
       secFold = foldedAfter(secFold, h.dataset.fold);
       store.set('secFold', secFold);
       paintFolds();

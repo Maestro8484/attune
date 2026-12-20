@@ -9,9 +9,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed (2026-12-20, a more compact side column)
 
-- **Each list in the side column folds shut on a click of its heading.** Auto-Playlists, Collections, Playlists and On Plex fold the way Smart Views and Folders already did, so the list you are using gets the height. Which ones are shut is remembered.
+- **Each list in the side column folds shut on a click of its heading.** Auto-Playlists, Collections, Playlists and On Plex fold the way Smart Views and Folders already did, so the list you are using gets the height. Which of these four are shut is remembered (Smart Views and Folders still open the way they always start).
 - **A section with nothing in it is one line.** Auto-Playlists and Collections say "none" beside the heading where they used to spend a row on "No auto-playlists yet".
 - **The headings between the lists are shorter**, which gives the lists about two more rows in a small window.
+- **Collections takes only the rows it has.** One collection used to be given a third of the spare height.
+- **The Find a playlist field stays when Playlists is folded**, because it narrows On Plex as well.
 
 ### Fixed (2026-12-20, side-list heights in a short window)
 
@@ -19,7 +21,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed (2026-12-20, the window's layout)
 
-- **The window is the way you left it the next time Attune starts.** Column widths, which columns are shown, the heights of the lists in the side column and the fields of the mix filter are kept in the settings file now. Before this they lasted only until Attune was closed: the installed program gives its window a clean start every time, so what the window kept for itself was gone.
+- **The song list and the side lists are the way you left them the next time Attune starts.** Column widths, which columns are shown, the heights of the lists in the side column, which of them are folded shut and the fields of the mix filter are kept in the settings file now. Not kept yet: the widths of the side column and the right pane, whether Smart Views and Folders are open, list or album view, the volume and the play queue. Before this they lasted only until Attune was closed: the installed program gives its window a clean start every time, so what the window kept for itself was gone.
 
 ## [0.2.4] - 2026-12-20
 

@@ -1888,13 +1888,13 @@ tbody td.c-pos i.ho.weak::after { content:""; position:absolute; left:50%; top:5
 
 /* The side column, made compact (2026-12-20). Three things.
    1. A list folds shut on a click of its heading (studio.js initSecFold puts fold-<id> on
-      the body); its drag edge and, for Playlists, the find field go with it.
+      the body); its drag edge goes with it. The find field stays: it narrows On Plex too.
    2. A section with nothing in it is its heading only: the "none yet" row and the edge
       under it are not drawn, and the heading says "none" in their place.
    3. The headings between lists are shorter: 40px around an 11px word came down to 28. */
 body.fold-slList #slList, body.fold-slList .secsplit[data-for="slList"],
 body.fold-collList #collList, body.fold-collList .secsplit[data-for="collList"],
-body.fold-plList #plList, body.fold-plList .secsplit[data-for="plList"], body.fold-plList .plFilterRow,
+body.fold-plList #plList, body.fold-plList .secsplit[data-for="plList"],
 body.fold-plxList #plxList, body.fold-plxList .secsplit[data-for="plxList"] { display:none; }
 #slList:has(.empty-tree), #collList:has(.empty-tree),
 .tree:has(.empty-tree) + .secsplit { display:none; }

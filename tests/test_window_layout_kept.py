@@ -74,6 +74,13 @@ def test_a_change_is_sent_once_with_the_whole_layout(tmp_path):
     assert json.loads(out["ls"]["attune.vol"]) == 0.5     # the rest stays in the browser
 
 
+def test_a_browser_with_its_own_copy_keeps_it_over_the_settings_file(tmp_path):
+    """A browser on another computer cannot save to the settings file, so its own copy
+    has to win or every change it makes is undone on reload."""
+    out = _run({"colW": {"title": 311}}, {"attune.colW": json.dumps({"artist": 180})}, tmp_path)
+    assert out["colW"] == {"artist": 180}
+
+
 def test_a_browser_that_kept_its_own_copy_still_reads_it(tmp_path):
     """The dev server in an ordinary browser, or the first start after the update."""
     out = _run(None, {"attune.colW": json.dumps({"artist": 180})}, tmp_path)
