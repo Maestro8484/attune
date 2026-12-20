@@ -1334,6 +1334,9 @@ body:not(.inLibrary) .viewBar .viewToggle { display:none; }
    It goes when its list is hidden. An empty list keeps it: a list given a height and then
    emptied would otherwise hold that height with nothing to drag it back by. */
 .secsplit { margin:0 4px; touch-action:none; }
+/* Drawn faintly all the time: an edge nobody can see is an edge nobody drags. */
+.secsplit::after { background:var(--dim); opacity:.35; inset:2px 30%; }
+.secsplit:hover::after, .secsplit.drag::after { inset:2px 0; }
 .tree[hidden] + .secsplit { display:none; }
 #plxList li b { margin-left:4px; color:var(--muted); font-weight:400; }
 #plxList li.plxSmart { color:var(--muted); }

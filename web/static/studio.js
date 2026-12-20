@@ -1104,21 +1104,12 @@ function sizeSection(ul, h) {
   ul.style.maxHeight = h ? 'none' : '';
   ul.style.minHeight = h ? '40px' : '';
 }
-// The most this list may grow to: its height now, plus what every other list in the column
-// can still give up (down to its own floor, or 40), plus any empty space under the last one.
+// The most this list may grow to: the column's own height, less a little so the list's
+// heading stays in view with it. It used to be "what the other lists can give up", and in
+// a short window they had nothing to give: every list sat at its floor and a drag could
+// not make one taller at all (Joe, 2026-12-20). The column scrolls for what no longer fits.
 function sectionRoom(ul) {
-  const pane = ul.parentElement, box = pane.getBoundingClientRect();
-  let give = 0, low = box.top;
-  [...pane.children].forEach(o => {
-    const r = o.getBoundingClientRect();
-    if (!r.height) return;
-    low = Math.max(low, r.bottom);
-    if (o === ul || o.tagName !== 'UL') return;
-    const cs = getComputedStyle(o);
-    if (cs.flexShrink === '0') return;
-    give += Math.max(0, r.height - Math.max(parseFloat(cs.minHeight) || 0, 40));
-  });
-  return ul.getBoundingClientRect().height + give + (box.bottom - low);
+  return Math.max(40, ul.parentElement.clientHeight - 80);
 }
 // Drag an edge to set the height; double-click it to hand the height back to the window.
 function initSecResize() {

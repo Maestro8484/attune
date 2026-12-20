@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-20, side-list heights in a short window)
+
+- **A side list can be dragged taller in a short window.** With the window short enough that the column was full, every list sat at its smallest and a drag could not make one taller at all. A list can now be dragged up to nearly the height of the column, and the column scrolls for what no longer fits. The edge you drag is drawn faintly all the time, so it can be found.
+
 ## [0.2.5] - 2026-12-20
 
 ### Fixed (2026-12-20, the window's layout)
