@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-20, the window's layout)
+
+- **The window is the way you left it the next time Attune starts.** Column widths, which columns are shown, the heights of the lists in the side column and the fields of the mix filter are kept in the settings file now. Before this they lasted only until Attune was closed: the installed program gives its window a clean start every time, so what the window kept for itself was gone.
+
 ## [0.2.4] - 2026-12-20
 
 ### Added (2026-12-19, list heights in the side column)

@@ -275,3 +275,81 @@ def test_settings_say_which_version_this_is(client):
     assert want, "the VERSION file is empty"
     got = client.get("/api/settings", environ_base=LOCAL).get_json()
     assert got["version"] == want
+
+
+# --------------------------------------------------------------- the window's layout
+# The installed window starts on a clean browser profile every time, so the columns, the
+# widths, the side-list heights and the mix filter are kept in the settings file and
+# handed back as a script the page loads before its own (ISSUES.md row 144).
+
+def _layout_from_script(client):
+    r = client.get("/api/window-layout", environ_base=LOCAL)
+    assert r.status_code == 200
+    assert "javascript" in r.headers["Content-Type"]
+    assert r.headers.get("Cache-Control") == "no-store"
+    body = r.get_data(as_text=True)
+    head = "window.ATTUNE_LAYOUT = "
+    assert body.startswith(head) and body.rstrip().endswith(";")
+    return json.loads(body[len(head):].rstrip().rstrip(";"))
+
+
+def test_a_new_install_hands_the_window_an_empty_layout(client):
+    assert _layout_from_script(client) == {}
+
+
+def test_a_saved_layout_comes_back_on_the_next_start(client):
+    lay = {"cols": ["title", "artist", "bpm"], "colsTrackOff": True,
+           "colW": {"title": 311}, "secH": {"plList": 220},
+           "mixFilter": {"yf": "2000", "yt": "", "rating": "4", "genres": ["Rock"],
+                         "smart": "", "smartName": "", "smartRules": None}}
+    assert client.post("/api/settings", json={"window_layout": lay},
+                       environ_base=LOCAL).status_code == 200
+    assert _stored(client)["window_layout"] == lay
+    assert _layout_from_script(client) == lay
+
+
+def test_saving_the_layout_touches_nothing_else(client):
+    client.post("/api/settings", json={"playlist_name_template": "mine-{seed}"},
+                environ_base=LOCAL)
+    before = _stored(client)
+    client.post("/api/settings", json={"window_layout": {"colW": {"title": 200}}},
+                environ_base=LOCAL)
+    after = _stored(client)
+    assert after["window_layout"] == {"colW": {"title": 200}}
+    for k, v in before.items():
+        if k != "window_layout":
+            assert after[k] == v
+
+
+@pytest.mark.parametrize("bad", [
+    ["cols"], "wide", 7,
+    {"theme": "bee"},                      # not a layout item
+    {"colW": {"title": 200}, "queue": [1, 2, 3]},
+    {"cols": ["x" * 30000]},               # far bigger than any layout
+])
+def test_a_layout_that_is_not_a_layout_is_refused(client, bad):
+    before = _layout_from_script(client)
+    r = client.post("/api/settings", json={"window_layout": bad}, environ_base=LOCAL)
+    assert r.status_code == 400
+    assert _layout_from_script(client) == before
+
+
+def test_the_layout_is_refused_from_another_machine(client):
+    before = _layout_from_script(client)
+    r = client.post("/api/settings", json={"window_layout": {"colW": {"title": 1}}},
+                    environ_base=FOREIGN)
+    assert r.status_code == 403
+    assert _layout_from_script(client) == before
+
+
+def test_a_hand_edited_layout_only_gives_back_what_a_layout_holds(client):
+    client.post("/api/settings", json={}, environ_base=LOCAL)       # make the file
+    s = _stored(client)
+    s["window_layout"] = {"colW": {"title": 150}, "somethingElse": "x"}
+    with open(_settings_file(client), "w", encoding="utf-8") as fh:
+        json.dump(s, fh)
+    assert _layout_from_script(client) == {"colW": {"title": 150}}
+    s["window_layout"] = "not a dict"
+    with open(_settings_file(client), "w", encoding="utf-8") as fh:
+        json.dump(s, fh)
+    assert _layout_from_script(client) == {}

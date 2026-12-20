@@ -14,12 +14,39 @@ const hms = s => {                       // 3:07 · 51:40 · 2:03:02
   return h ? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`;
 };
 /* persisted UI state (per-browser; server settings live in settings.json) */
+/* The installed program opens its window on a new address and a clean profile every start,
+   so what the browser keeps is gone by the next one. The layout named in KEPT is therefore
+   also held in the settings file: /api/window-layout hands it over before this script runs
+   (window.ATTUNE_LAYOUT), a read prefers it, and a write sends the lot back a moment
+   later. Everything else stays in the browser alone. */
+const KEPT = ['cols', 'colsTrackOff', 'colW', 'secH', 'mixFilter'];
+const kept = (typeof window !== 'undefined' && window.ATTUNE_LAYOUT &&
+              typeof window.ATTUNE_LAYOUT === 'object') ? window.ATTUNE_LAYOUT : {};
+let keptTimer = 0;
+function sendKept() {
+  keptTimer = 0;
+  try {
+    fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                             body: JSON.stringify({ window_layout: kept }), keepalive: true })
+      .catch(() => {});
+  } catch {}
+}
 const store = {
   get(k, dflt) {
+    if (KEPT.includes(k) && Object.prototype.hasOwnProperty.call(kept, k)) return kept[k];
     try { const v = localStorage.getItem('attune.' + k);
       return v === null ? dflt : JSON.parse(v); } catch { return dflt; }
   },
-  set(k, v) { try { localStorage.setItem('attune.' + k, JSON.stringify(v)); } catch {} },
+  set(k, v) {
+    try { localStorage.setItem('attune.' + k, JSON.stringify(v)); } catch {}
+    if (KEPT.includes(k)) {
+      kept[k] = v;
+      if (typeof fetch === 'function') {
+        if (keptTimer) clearTimeout(keptTimer);
+        keptTimer = setTimeout(sendKept, 300);
+      }
+    }
+  },
 };
 
 const S = {

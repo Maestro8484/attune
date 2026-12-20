@@ -2489,6 +2489,22 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                        restart_keys=sorted(cfgmod.RESTART_KEYS),
                        env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
 
+    @app.get("/api/window-layout")
+    def layout_js():
+        """The saved window layout as a script the page loads BEFORE studio.js, so the
+        columns, widths, list heights and filter are there when studio.js first reads
+        them (it reads at load, before any fetch could come back). Never cached: the
+        next start must see what the last one saved. json.dumps writes plain ASCII, so
+        nothing in a saved name can end the statement."""
+        lay = cfgmod.load().get("window_layout")
+        if not isinstance(lay, dict):
+            lay = {}
+        lay = {k: v for k, v in lay.items() if k in cfgmod.LAYOUT_KEYS}
+        r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";",
+                     mimetype="text/javascript")
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
     @app.post("/api/settings")
     def post_settings():
         # This-machine only, and this guard is NEW WITH the Plex connection move.
@@ -2569,6 +2585,12 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                                + ", ".join(f'"{c}"' for c in bad)
                                + " are not allowed in a file name."), 400
             patch["playlist_name_template"] = t
+        if "window_layout" in patch:
+            lay = patch["window_layout"]
+            if (not isinstance(lay, dict)
+                    or any(k not in cfgmod.LAYOUT_KEYS for k in lay)
+                    or len(json.dumps(lay)) > 20000):
+                return jsonify(ok=False, error="window_layout is not a window layout"), 400
         if any(k in patch for k in _PLEX_KEYS):
             plex_holder.clear()
         try:
