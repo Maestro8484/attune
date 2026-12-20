@@ -1906,3 +1906,7 @@ body.fold-plxList #plxList, body.fold-plxList .secsplit[data-for="plxList"] { di
 #treeMid, #treeColl, #treeTail, #treePlex { padding-top:0; padding-bottom:0; }
 #treeMid .grouphead, #treeColl .grouphead, #treeTail .grouphead, #treePlex .grouphead {
   margin-top:2px; padding-top:4px; padding-bottom:4px; }
+/* Collections never takes more than its rows need: one collection was stretched to a third
+   of the spare height (118px for one row, seen in the installed window 2026-12-20), which
+   came straight out of Playlists and On Plex. A height set by a drag still wins. */
+#collList { flex:0 1 auto; max-height:30vh; }

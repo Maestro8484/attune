@@ -149,3 +149,9 @@ def test_a_click_folds_and_a_second_click_opens(tmp_path):
     r = subprocess.run([node, str(h)], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [["plxList"], ["plxList", "plList"], ["plList"]]
+
+
+def test_collections_takes_only_the_rows_it_has():
+    with open(os.path.join(STATIC, "studio.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    assert "#collList { flex:0 1 auto; max-height:30vh; }" in css
