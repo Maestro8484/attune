@@ -175,7 +175,7 @@ def register(app, ctx):
     bp = Blueprint("applog", __name__)
 
     def _loopback_only():
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
     @bp.get("/api/diag/logs")
     def diag_logs():

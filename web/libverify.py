@@ -249,7 +249,7 @@ def register(app, ctx):
     bp = Blueprint("libverify", __name__)
 
     def _guard():
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
     @bp.post("/api/lib/verify")
     def verify_start():

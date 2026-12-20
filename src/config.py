@@ -121,14 +121,23 @@ DEFAULTS = {
                                    # widths, side-list heights and folds, the mix filter (LAYOUT_KEYS).
                                    # Here because the installed window starts on a clean browser
                                    # profile every time, so its own storage forgets them.
+    "lan_open": False,             # let other computers on the home network open Attune
+                                   # (TODO.md row 86). OFF in every copy until its owner
+                                   # turns it on in Preferences. On: the desktop program also
+                                   # listens on LAN_PORT, and a browser there must be paired
+                                   # with a code shown on this PC (web/lanaccess.py).
 }
+
+# the fixed port the home network uses when lan_open is on
+LAN_PORT = 8780
 
 # the only things window_layout may hold (KEPT in web/static/studio.js is the same list)
 LAYOUT_KEYS = ("cols", "colsTrackOff", "colW", "secH", "secFold", "mixFilter")
 
 # keys that only take effect after the server process restarts
 RESTART_KEYS = {"db_path", "engine", "musicip_url",
-                "local_library_root", "unc_library_root", "plex_library_root"}
+                "local_library_root", "unc_library_root", "plex_library_root",
+                "lan_open"}
 
 
 def config_dir():

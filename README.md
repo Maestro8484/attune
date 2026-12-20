@@ -13,6 +13,7 @@
   <a href="#get-it">Get it</a> &middot;
   <a href="docs/WALKTHROUGH.md">Walkthrough</a> &middot;
   <a href="#what-you-can-do-with-it">What it does</a> &middot;
+  <a href="#from-a-laptop-on-your-home-wi-fi">From a laptop</a> &middot;
   <a href="#from-source">From source</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
   <a href="docs/MUSICIP_HERITAGE.md">Heritage</a> &middot;
@@ -130,6 +131,9 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
   opened again, every audio playlist on your server is listed under **On Plex**, whichever app made it. Open one and reorder, add,
   remove, rename or delete right there, and each change goes to Plex as you make it.
 - **Repair a library.** Find tracks whose files have moved or gone, and relink them.
+- **Use it from another computer in the house.** Open Attune in a web browser on a laptop on
+  your home Wi-Fi and make, steer and save playlists there while the PC does the work. See
+  [From a laptop on your home Wi-Fi](#from-a-laptop-on-your-home-wi-fi).
 
 <p align="center">
   <img alt="Right-click a song: Create Mix, Blend Selected, Adventure from first to last, More Like This, Less Like This" src="docs/img/context-menu.png" width="820">
@@ -189,6 +193,33 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 <p align="center">
   <img alt="Hover help: resting the pointer on Auto-DJ explains what it does" src="docs/img/hover-help.png" width="820">
 </p>
+
+## From a laptop on your home Wi-Fi
+
+Attune can open in a web browser on any other computer in your house, so you can build, steer
+and save playlists from the couch while your main PC does all the heavy lifting. I use it on
+my weak second laptop over our home Wi-Fi and it works, because the laptop only shows the page
+while the PC does the listening, the mixing and the library.
+
+It isn't in the 0.2.5 download yet. It comes with the next version, and it's off until you
+turn it on:
+
+1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
+   home network open Attune**, press **Save** and start Attune again.
+2. Open **Preferences**, **Home network** again and it shows the address to type on the other
+   computer, something like `http://YOURPC:8780`. The first time, Windows may ask whether
+   Attune can use the network: allow it for private networks. If the laptop can't reach it,
+   the same page says what to check in Windows.
+3. Open that address on the laptop. It asks for a code, so press **Pair a browser** on the PC
+   and type the six numbers it shows. You only do that once per browser, unless you clear
+   its cookies or start using a different address for the PC.
+
+From there the laptop does pretty much everything you'd do to make or fix a playlist (mixes,
+Radio, Blend, Adventure, More Like This, saving, auto-playlists, collections, your Plex
+playlists, sending to Plex, star ratings, tags and cover art), and the music plays out of the
+laptop. Preferences, scanning, repairing the library, removing songs, Copy to USB and the Plex
+folder mirror stay at the PC, since they need the PC's own folders and drives. **Forget**
+beside a browser in the same Preferences page shuts it out again.
 
 ## Why this exists (a true story)
 
@@ -336,6 +367,10 @@ one. There's no telemetry, no analytics, no update check and no account.
 
 The one exception worth naming is the from-source model download, which talks to GitHub once.
 
+If you turn on **Home network** in Preferences, Attune also answers other computers in your
+house, and only the browsers you've paired with the code get anything more than the page that
+asks for it. None of that goes out to the internet.
+
 Details, with the file and the function behind each claim, in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Status and limits
@@ -369,6 +404,9 @@ tracks. Expect rough edges.
 - **Your music files have to stay where they are.** Attune stores paths, and playback and
   album art read the file off disk. If a drive is unplugged those tracks won't play, though
   mixing still works.
+- **From a laptop, home network only.** Another computer can only reach Attune from inside
+  your house, the PC has to be on with Attune open, and the connection between them isn't
+  encrypted. Turn it off before taking the PC onto someone else's network.
 - **No automatic updates.** Download a newer version and install over the top.
 - **Formats:** mp3, flac, m4a, aac, ogg, opus, wma and wav. The decoder for the awkward ones
   is bundled, so there's nothing for you to install.

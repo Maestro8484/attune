@@ -361,7 +361,7 @@ def register(app, ctx):
     def _guard():
         # Reading a local folder and writing to the household Plex server is a
         # this-machine action, same reasoning as /api/export/copy.
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
     def _remember(folder, title, order):
         """Persist the panel's three fields so it comes back filled in. Best effort: a

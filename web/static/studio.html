@@ -258,57 +258,57 @@
   <div id="exportDir" class="hint"></div>
   <div id="exportMsg" class="msg"></div>
 
-  <div class="expsep">Take it with you — copy the actual files</div>
-  <label class="row"><span class="k">Folder / USB</span>
+  <div class="pc-only expsep">Take it with you — copy the actual files</div>
+  <label class="pc-only row"><span class="k">Folder / USB</span>
     <input id="copyDest" type="text" placeholder="Pick a folder or USB drive…" readonly>
     <button id="copyBrowse" type="button" class="rowbtn">Browse…</button></label>
-  <label class="row"><span class="k">Layout</span>
+  <label class="pc-only row"><span class="k">Layout</span>
     <select id="copyLayout">
       <option value="flat">Flat — plays in mix order</option>
       <option value="tree">Folders — Artist / Album</option>
     </select></label>
-  <div class="btnrow">
+  <div class="pc-only btnrow">
     <button id="btnCopy" class="primary">Copy to folder / USB</button>
     <button id="btnCopyCancel" hidden>⏹ Cancel</button>
   </div>
-  <div id="copyBar" class="progressbar" hidden><div id="copyFill" class="fill"></div></div>
-  <div id="copyMsg" class="msg"></div>
+  <div id="copyBar" class="pc-only progressbar" hidden><div id="copyFill" class="fill"></div></div>
+  <div id="copyMsg" class="pc-only msg"></div>
 
   <!-- Mirror a folder onto a Plex playlist. Deliberately two buttons, not one: Check
        reads and reports, Update writes only what Check just showed. -->
-  <div class="expsep">Mirror a folder to a Plex playlist</div>
-  <label class="row"><span class="k">Folder</span>
+  <div class="pc-only expsep">Mirror a folder to a Plex playlist</div>
+  <label class="pc-only row"><span class="k">Folder</span>
     <input id="psFolder" type="text" placeholder="The folder of mp3s to mirror…" readonly>
     <button id="psBrowse" type="button" class="rowbtn">Browse…</button></label>
-  <label class="row"><span class="k">Playlist</span>
+  <label class="pc-only row"><span class="k">Playlist</span>
     <input id="psTitle" type="text" placeholder="DrivingTunesUSB ({date})"></label>
-  <div id="psNameHint" class="hint"></div>
-  <div class="hint">Type any name you like. <b>{date}</b> becomes 26-09-01,
+  <div id="psNameHint" class="pc-only hint"></div>
+  <div class="pc-only hint">Type any name you like. <b>{date}</b> becomes 26-09-01,
     <b>{ymd}</b> 2026-09-01, <b>{month}</b> September, <b>{year}</b> 2026 — so a name with
     a date in it makes a fresh playlist each time and leaves the old one alone.</div>
-  <label class="row"><span class="k">Order</span>
+  <label class="pc-only row"><span class="k">Order</span>
     <select id="psOrder">
       <option value="folder">Folder order — A to Z, same every time</option>
       <option value="shuffle">Shuffled</option>
       <option value="artist">Artist, then album</option>
     </select></label>
-  <label class="row"><span class="k">On update</span>
+  <label class="pc-only row"><span class="k">On update</span>
     <select id="psPrune">
       <option value="prune">Match the folder exactly — drop what you deleted</option>
       <option value="keep">Only add — never remove anything</option>
     </select></label>
-  <div class="hint">Everything in that folder counts, including anything inside subfolders
+  <div class="pc-only hint">Everything in that folder counts, including anything inside subfolders
     you drop in later.</div>
-  <div class="btnrow">
+  <div class="pc-only btnrow">
     <button id="btnPsCheck" class="primary">Check the folder</button>
     <button id="btnPsApply" hidden>Update Plex</button>
     <button id="btnPsCancel" hidden>⏹ Cancel</button>
     <button id="btnPsRescan" title="Plex only knows about files it has scanned. Use this after adding music to your library.">Rescan Plex library</button>
     <button id="btnPsOpen" hidden>See it in Plex</button>
   </div>
-  <div id="psBar" class="progressbar" hidden><div id="psFill" class="fill"></div></div>
-  <div id="psMsg" class="msg"></div>
-  <div id="psReport" class="psreport" hidden></div>
+  <div id="psBar" class="pc-only progressbar" hidden><div id="psFill" class="fill"></div></div>
+  <div id="psMsg" class="pc-only msg"></div>
+  <div id="psReport" class="pc-only psreport" hidden></div>
 </div>
 
 <!-- context menu -->
@@ -800,6 +800,7 @@
           <button data-tab="playback">Playback</button>
           <button data-tab="analysis">Analysis</button>
           <button data-tab="appearance">Appearance</button>
+          <button data-tab="network">Home network</button>
           <button data-tab="advanced">Advanced</button>
         </div>
         <div class="prefPages">
@@ -1049,6 +1050,33 @@
             <div class="prefrow"><span class="k">Columns</span>
               <div class="v"><span class="hint">Right-click any table header to choose visible
                 columns.</span></div></div>
+          </div>
+          <!-- Other computers on the home network (TODO.md row 86, web/lanaccess.py).
+               Off in every copy until its owner turns it on. -->
+          <div class="tabpage" data-page="network" hidden>
+            <div class="prefrow"><span class="k">Other computers</span>
+              <div class="v"><label class="chk"><input type="checkbox" id="prefLanOpen">
+                Let other computers on my home network open Attune</label>
+                <span class="hint">Off unless you turn it on. Takes effect the next time
+                  Attune starts. Only computers on the same local network as this PC can reach
+                  it (your home Wi-Fi), never the internet, and each browser needs the code
+                  below once. Turn it off before taking this PC onto someone else's
+                  network.</span></div></div>
+            <div class="prefrow"><span class="k">Address</span>
+              <div class="v"><div id="lanAddr" class="hint"></div></div></div>
+            <div class="prefrow"><span class="k">Pair a browser</span>
+              <div class="v"><div class="btnrow"><span id="lanCode" class="lancode" hidden></span>
+                <button id="lanPairBtn">Pair a browser</button></div>
+                <span id="lanCodeHint" class="hint">Open the address on the other computer,
+                  then press this and type the six numbers there. The code lasts five
+                  minutes and works once.</span></div></div>
+            <div class="prefrow"><span class="k">Paired browsers</span>
+              <div class="v"><div id="lanPaired"></div>
+                <span class="hint">A paired browser can make, steer and save mixes, edit
+                  playlists (Plex ones too), send to Plex, and change stars, tags and cover
+                  art, which are written into the music files as they are here. Preferences,
+                  scans, Copy to USB and the Plex folder mirror stay on this PC. Forget a
+                  browser to shut it out.</span></div></div>
           </div>
           <div class="tabpage" data-page="advanced" hidden>
             <div class="prefrow"><span class="k">Database</span>

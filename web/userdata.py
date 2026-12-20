@@ -406,7 +406,12 @@ def register(app, ctx):
     def _guard():
         # Deleting library rows is a this-machine action, same rule as
         # exportjob.py's copy endpoints and app.py's /api/fs/dirs.
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
+
+    def _pc_or_paired():
+        # Cover art writes into the music file, as stars and tags do; a paired browser
+        # on the home network may change it too (Joe's yes to item 6, 2026-12-20).
+        return request.environ.get("attune.caller") in ("pc", "paired")
 
     def _idx(source):
         i = int(source.get("i"))
@@ -523,7 +528,7 @@ def register(app, ctx):
     def set_cover():
         """Replace the embedded cover with the JPEG or PNG uploaded as `file`. A
         this-machine action, like every other write to a song file."""
-        if not _guard():
+        if not _pc_or_paired():
             return jsonify(error="only available on the Attune machine itself"), 403
         try:
             i = _idx(request.form)
@@ -546,7 +551,7 @@ def register(app, ctx):
     @bp.delete("/api/track/cover")
     @locked
     def drop_cover():
-        if not _guard():
+        if not _pc_or_paired():
             return jsonify(error="only available on the Attune machine itself"), 403
         body = request.get_json(silent=True) or {}
         try:

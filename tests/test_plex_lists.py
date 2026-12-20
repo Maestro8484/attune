@@ -16,10 +16,11 @@ import importlib.util
 import os
 
 import pytest
-from flask import Flask
+from flask import Flask, request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.join(HERE, "..", "web", "plexlists.py")
+LANACCESS = os.path.join(HERE, "..", "web", "lanaccess.py")
 ROOT = "/music/lib"
 LOCAL = {"REMOTE_ADDR": "127.0.0.1"}
 FOREIGN = {"REMOTE_ADDR": "192.168.1.77"}
@@ -137,6 +138,13 @@ def env(tmp_path):
     mod.register(app, {"eng": Eng(), "lib": Lib(), "locked": lambda f: f,
                        "get_px": lambda: px, "mapper": Mapper(),
                        "config_dir": lambda: str(tmp_path)})
+    # The real guard in front, as web/app.py puts it: the routes read its verdict
+    # (request.environ["attune.caller"]) rather than the caller's address.
+    lspec = importlib.util.spec_from_file_location("attune_lanaccess_pl", LANACCESS)
+    lan = importlib.util.module_from_spec(lspec)
+    lspec.loader.exec_module(lan)
+    pairing = lan.Pairing(str(tmp_path))
+    app.before_request(lambda: lan.decide(request, pairing))
     return app.test_client(), px, tmp_path
 
 

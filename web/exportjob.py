@@ -371,7 +371,7 @@ def register(app, ctx):
     def _guard():
         # Copying files is a this-machine action. Even when the server is LAN-bound
         # (--host 0.0.0.0), a remote client must not drive a copy on this box.
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
     @bp.get("/api/export/copy/status")
     def copy_status():

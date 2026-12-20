@@ -1910,3 +1910,20 @@ body.fold-plxList #plxList, body.fold-plxList .secsplit[data-for="plxList"] { di
    of the spare height (118px for one row, seen in the installed window 2026-12-20), which
    came straight out of Playlists and On Plex. A height set by a drag still wins. */
 #collList { flex:0 1 auto; max-height:30vh; }
+
+/* Another computer on the home network (TODO.md row 86): what only the PC can do is not
+   offered there. studio.js puts .remote on <html> when /api/window-layout says so. Some of
+   these are named by id because the page rewrites their class while it runs. */
+.remote .pc-only, .remote #btnPrefs, .remote #verifyTools, .remote #reloadBanner,
+.remote #copyMsg, .remote #psMsg, .remote #psNameHint, .remote #psReport,
+.remote #copyBar, .remote #psBar, .remote [data-view="failures"], .remote #btnRecipeSetDefault,
+.remote #ctx [data-act="reveal"], .remote #ctx [data-act="locate"],
+.remote #ctx [data-act="delete"], .remote #ctx [data-act="sendsel"],
+.remote #ctx [data-act="sendmix"] { display:none !important; }
+
+/* Preferences, Home network: the pairing code, big enough to read across a room */
+.lancode { font:600 30px/1.2 Consolas, 'Cascadia Mono', monospace; letter-spacing:6px;
+  color:var(--accent); margin-right:12px; }
+#lanPaired .lanrow { display:flex; align-items:center; gap:10px; padding:3px 0; }
+#lanPaired .lanrow .hint { flex:1; }
+#lanAddr a { color:var(--accent); }

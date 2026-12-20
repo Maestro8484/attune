@@ -43,7 +43,7 @@ def register(app, ctx):
     rev = {"n": -1, "map": {}}           # Plex file path -> pool index, rebuilt when the pool changes
 
     def _guard():
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") in ("pc", "paired")   # lanaccess.decide
 
     def _reverse():
         """Plex's path for every library song, mapped back to the song. Built with the

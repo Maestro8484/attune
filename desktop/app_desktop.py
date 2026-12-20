@@ -306,6 +306,35 @@ def _load_config(base):
     return mod
 
 
+def _load_lanaccess(base):
+    """web/lanaccess.py: the home-network door and who may use it (TODO.md row 86)."""
+    path = os.path.join(base, "web", "lanaccess.py")
+    spec = importlib.util.spec_from_file_location("attune_lanaccess_door", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _open_network_door(gate, settings, cfg):
+    """With "Let other computers on my home network open Attune" on, listen on every
+    address of this PC at the fixed port as well, through the same boot gate and so the
+    same library in memory. What Preferences says about it goes in ATTUNE_LAN_STATUS,
+    which the web app reads: this program and the web app share one process but no
+    handle on each other. Off (the default), nothing listens beyond 127.0.0.1."""
+    if settings.get("lan_open") is not True:   # only a real "on", never a stray value
+        os.environ["ATTUNE_LAN_STATUS"] = "closed"
+        return None
+    port = getattr(cfg, "LAN_PORT", 8780)
+    try:
+        lan = _load_lanaccess(_base_dir())
+        srv, words = lan.open_door(gate, port)
+    except Exception as e:                  # the window must open whatever happens here
+        srv, words = None, f"The home-network door could not open: {e}"
+    os.environ["ATTUNE_LAN_STATUS"] = words
+    print(f"  home network: {words}" + (f" (port {port})" if srv else ""))
+    return srv
+
+
 _SPLASH_HTML = """<!doctype html><meta charset="utf-8"><title>Attune</title>
 <style>
  html,body{margin:0;height:100%;background:#0e1014;color:#e7e9ee;
@@ -469,6 +498,7 @@ def main():
     srv = make_server("127.0.0.1", 0, gate, threaded=True)
     port = srv.server_port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    lan_srv = _open_network_door(gate, settings, cfg)     # noqa: F841  (kept alive with the program)
 
     def _load():
         try:

@@ -278,6 +278,16 @@ def _load_config():
     return mod
 
 
+def _load_lanaccess():
+    """Import lanaccess.py (sibling): who may do what, this PC, a paired browser on the
+    home network, or nobody. TODO.md row 86."""
+    spec = importlib.util.spec_from_file_location("attune_lanaccess",
+                                                  os.path.join(HERE, "lanaccess.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _load_ledger():
     """Import ledger.py (sibling): the hands-out record -- one jsonl line per mix
     served / export written (ruling B1, RULINGS_SHEET_2026-08-04.md)."""
@@ -1633,26 +1643,20 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # from: any page but Attune's own is refused. A caller that sends no Origin (the
     # window's own reads, a script on this machine) is not a web page and is let through.
     # This is the usual guard for a server that listens on this machine only.
-    def _names_this_machine(netloc):
-        try:
-            return (urlsplit("//" + (netloc or "")).hostname or "").lower() in (
-                "127.0.0.1", "localhost", "::1")
-        except ValueError:
-            return False
+    #
+    # Since 2026-12-20 (TODO.md row 86) the same hook also decides for a browser on the
+    # home network: unpaired gets the pairing page and nothing else, reads included;
+    # paired gets the routes named in lanaccess.PAIRED; everything else stays at this
+    # PC. The rules for this PC above are unchanged and live in lanaccess.decide now,
+    # beside the network rules, so the two cannot drift apart. Every inline check below
+    # reads the verdict this hook leaves (request.environ["attune.caller"]) rather than
+    # the caller's address: through the network door, even 127.0.0.1 is not this PC.
+    lan = _load_lanaccess()
+    pairing = lan.register(app, cfgmod)
 
     @app.before_request
-    def _state_changes_are_local_only():
-        local = request.remote_addr in ("127.0.0.1", "::1")
-        if local and not _names_this_machine(request.host):
-            return jsonify(ok=False, error="that address is not Attune's own"), 403
-        if request.method in ("GET", "HEAD", "OPTIONS"):
-            return None
-        if not local:
-            return jsonify(ok=False, error="only available on the Attune machine itself"), 403
-        origin = request.headers.get("Origin")
-        if origin is not None and urlsplit(origin).netloc.lower() != request.host.lower():
-            return jsonify(ok=False, error="only Attune's own window can change things"), 403
-        return None
+    def _who_may_do_what():
+        return lan.decide(request, pairing)
 
     @app.get("/")
     def index():
@@ -2377,8 +2381,10 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # the copy export applies to itself: writing to the household Plex server is a
         # this-machine action. It matters more now that the server address is a setting
         # rather than a line in the developer's own .env -- belt to the braces of the
-        # guard on POST /api/settings above.
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        # guard on POST /api/settings above. A paired browser on the home network may
+        # send too (Joe's yes to item 5, 2026-12-20): the key and the server address
+        # stay on this PC and are read from its settings, never from the request.
+        if lan.caller(request) not in ("pc", "paired"):
             return jsonify(ok=False, error="only available on the Attune machine "
                                            "itself"), 403
         try:
@@ -2484,10 +2490,13 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     @app.get("/api/settings")
     def get_settings():
         s = cfgmod.load()
-        return jsonify(settings=_public_settings(s), path=cfgmod.settings_path(),
-                       version=app_version(),
-                       restart_keys=sorted(cfgmod.RESTART_KEYS),
-                       env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
+        out = dict(settings=_public_settings(s), path=cfgmod.settings_path(),
+                   version=app_version(),
+                   restart_keys=sorted(cfgmod.RESTART_KEYS),
+                   env_overrides={sk: cfg[ek] for sk, ek in ENV_SHADOWED if cfg.get(ek)})
+        if lan.caller(request) != "pc":
+            out = lan.trim_settings(out)      # no paths or Plex address for the laptop
+        return jsonify(**out)
 
     def _layout_shape_ok(key, value):
         """Is this layout item the shape the window expects? Lists of names, sizes by
@@ -2510,6 +2519,14 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         them (it reads at load, before any fetch could come back). Never cached: the
         next start must see what the last one saved. json.dumps writes plain ASCII, so
         nothing in a saved name can end the statement."""
+        if lan.caller(request) != "pc":
+            # A browser on the home network keeps its own layout in its own storage,
+            # which survives there; the PC window's layout is the PC window's. The flag
+            # tells studio.js it is on another computer (TODO.md row 86).
+            r = Response("window.ATTUNE_LAYOUT = {}; window.ATTUNE_REMOTE = true;",
+                         mimetype="text/javascript")
+            r.headers["Cache-Control"] = "no-store"
+            return r
         lay = cfgmod.load().get("window_layout")
         if not isinstance(lay, dict):
             lay = {}
@@ -2538,7 +2555,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # (GET never returns the key); WRITING them is a Preferences action, and
         # Preferences already only works on this machine because its folder picker does
         # (/api/fs/dirs). Raised by the cold Fable audit of this change, 2026-09-20.
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(ok=False, error="settings can only be changed on the Attune "
                                            "machine itself"), 403
         patch = request.get_json(silent=True)
@@ -2606,6 +2623,8 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                                + ", ".join(f'"{c}"' for c in bad)
                                + " are not allowed in a file name."), 400
             patch["playlist_name_template"] = t
+        if "lan_open" in patch and not isinstance(patch["lan_open"], bool):
+            return jsonify(ok=False, error="lan_open must be true or false"), 400
         if "window_layout" in patch:
             lay = patch["window_layout"]
             if (not isinstance(lay, dict)
@@ -2634,7 +2653,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         """Try a Plex address/key without saving anything (contract E4). Loopback-guarded
         like /api/fs/dirs -- the address and key travel in the POST body, not in
         werkzeug's request log the way a query string would."""
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(ok=False, error="only available on the Attune machine itself"), 403
         body = request.get_json(silent=True) or {}
         url = (body.get("url") or "").strip()
@@ -2670,7 +2689,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     def plex_forget():
         """The only way to clear a saved Plex connection (contract H). Loopback-guarded
         like /api/plex/test."""
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(ok=False, error="only available on the Attune machine itself"), 403
         try:
             cfgmod.update({"plex_url": "", "plex_token": "", "plex_section_key": "",
@@ -2699,7 +2718,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         one has a single destination known at import time, so there is nothing to guard
         and nothing that could turn it into an open-anything hole.
         """
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(ok=False, error="only available on the Attune machine itself"), 403
         try:
             import webbrowser
@@ -2719,7 +2738,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # Local-first guard: folder browsing exists for the wizard/Preferences on THIS
         # machine. When the server is deliberately LAN-bound (--host 0.0.0.0), other
         # machines must not be able to enumerate this machine's directory tree.
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(error="folder browsing is only available on the Attune machine itself"), 403
         raw = (request.args.get("path") or "").strip()
         # Empty path = the top level. On Windows that's the set of existing drive roots;
@@ -2787,7 +2806,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
 
     @app.post("/api/fs/mkdir")
     def fs_mkdir():
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(error="folder browsing is only available on the Attune machine itself"), 403
         body = request.get_json(silent=True) or {}
         parent = (body.get("path") or "").strip()
@@ -2807,7 +2826,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
 
     @app.post("/api/fs/rename")
     def fs_rename():
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if lan.caller(request) != "pc":
             return jsonify(error="folder browsing is only available on the Attune machine itself"), 403
         body = request.get_json(silent=True) or {}
         path = (body.get("path") or "").strip()

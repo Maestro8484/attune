@@ -190,7 +190,7 @@ def register(app, ctx):
     def _guard():
         # Rebuilding the live engine is a this-machine action, same rule as
         # /api/fs/dirs and exportjob.py's copy endpoints.
-        return request.remote_addr in ("127.0.0.1", "::1")
+        return request.environ.get("attune.caller") == "pc"   # set by lanaccess.decide
 
     @bp.post("/api/lib/reload")
     def reload_start():

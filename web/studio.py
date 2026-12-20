@@ -824,7 +824,7 @@ def register(app, ctx):
         point of this view -- these tracks appear nowhere else, so "which file is it" is
         the one question it has to answer -- and the LAN server must not answer it for
         another machine (app.py's Plex route strips paths for exactly this reason)."""
-        if request.remote_addr not in ("127.0.0.1", "::1"):
+        if request.environ.get("attune.caller") != "pc":
             return jsonify(error="only available on the Attune machine itself"), 403
         # pending / unanalyzable counted separately, because the whole point of the
         # three states is that "not mixable" was two different situations and the view

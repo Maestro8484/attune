@@ -20,6 +20,11 @@ const hms = s => {                       // 3:07 · 51:40 · 2:03:02
    (window.ATTUNE_LAYOUT), a read prefers it, and a write sends the lot back a moment
    later. Everything else stays in the browser alone. */
 const KEPT = ['cols', 'colsTrackOff', 'colW', 'secH', 'secFold', 'mixFilter'];
+/* On another computer on the home network (TODO.md row 86) /api/window-layout says so.
+   There the browser's own storage lasts, so the layout stays in it and is never sent to
+   the PC, whose window keeps its own. The class hides what only the PC can do. */
+const REMOTE = !!(typeof window !== 'undefined' && window.ATTUNE_REMOTE);
+if (REMOTE && typeof document !== 'undefined') document.documentElement.classList.add('remote');
 const kept = (typeof window !== 'undefined' && window.ATTUNE_LAYOUT &&
               typeof window.ATTUNE_LAYOUT === 'object') ? window.ATTUNE_LAYOUT : {};
 let keptTimer = 0;
@@ -43,7 +48,7 @@ const store = {
   },
   set(k, v) {
     try { localStorage.setItem('attune.' + k, JSON.stringify(v)); } catch {}
-    if (KEPT.includes(k)) {
+    if (KEPT.includes(k) && !REMOTE) {
       kept[k] = v;
       if (typeof fetch === 'function') {
         if (keptTimer) clearTimeout(keptTimer);
@@ -138,7 +143,25 @@ function toast(msg, err) {
    banner/button/poll because it needs S/loadLibrary, which live here. */
 let reloadTimer = 0;
 
+/* navigator.clipboard exists only on a secure page: 127.0.0.1 counts, the PC's address
+   typed on a laptop does not. There the old copy command still works. */
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('Could not copy', true));
+    return;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  toast(ok ? 'Copied' : 'Could not copy', !ok);
+}
+
 function offerReload(newCount, what) {
+  // Loading new music into the library is done at the PC; a laptop is not offered it.
+  if (REMOTE) return;
   // `what` replaces the default wording for a job that found no new tracks (the
   // fingerprint job in prefs.js re-does songs the library already holds).
   $('reloadMsg').textContent = what ||
@@ -4032,8 +4055,9 @@ function bindEvents() {
   $('copyBrowse').onclick = copyBrowse;
   $('btnCopy').onclick = startCopy;
   $('btnCopyCancel').onclick = cancelCopy;
-  // if a copy is already running (started before this page loaded), surface it
-  jget('/api/export/copy/status').then(st => { if (st.running) startCopyPoll(); }).catch(() => {});
+  // if a copy is already running (started before this page loaded), surface it. A copy
+  // and a Plex folder mirror are PC-only, so a laptop does not ask about either.
+  if (!REMOTE) jget('/api/export/copy/status').then(st => { if (st.running) startCopyPoll(); }).catch(() => {});
 
   // folder -> Plex playlist mirror. Editing either field retracts the Update button:
   // the parked preview belongs to the folder+title it was taken for, and the server
@@ -4062,7 +4086,7 @@ function bindEvents() {
     $('psOrder').value = s.plex_sync_order || 'folder';
     psPaintName();
   }).catch(() => {});
-  jget('/api/plexsync/status').then(st => { if (st.running) startPsPoll(); }).catch(() => {});
+  if (!REMOTE) jget('/api/plexsync/status').then(st => { if (st.running) startPsPoll(); }).catch(() => {});
 
   $('reloadNow').onclick = startReload;
   // if a reload was already running before this page loaded (e.g. a refresh mid-reload),
@@ -4201,8 +4225,7 @@ function bindEvents() {
         break;
       }
       case 'why': showWhy(i, e.clientX, e.clientY); break;
-      case 'copy': navigator.clipboard.writeText(`${row.artist} — ${row.title}`)
-        .then(() => toast('Copied')); break;
+      case 'copy': copyText(`${row.artist} — ${row.title}`); break;
       case 'reveal': jpost('/api/reveal', { i }).catch(err => toast(err.message, true)); break;
       case 'locate': locateFile(i); break;
       case 'delete': deleteTracks(ids); break;
