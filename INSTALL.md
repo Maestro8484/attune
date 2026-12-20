@@ -18,7 +18,7 @@ the window; it is part of Windows 11 and of most up-to-date Windows 10 machines.
 missing, Attune says so when it starts and points you at
 [Microsoft's download page](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-1. Download **AttuneSetup-0.2.4.exe** (about 450 MB) from the
+1. Download **AttuneSetup-0.2.5.exe** (about 450 MB) from the
    [Releases page](https://github.com/Maestro8484/attune/releases). Once installed it takes
    about 900 MB of disk.
 2. Run it. Windows shows **"Windows protected your PC"** because the file isn't
@@ -26,7 +26,7 @@ missing, Attune says so when it starts and points you at
 3. It installs into `%LOCALAPPDATA%\Programs\Attune` and adds an **Attune** entry to the
    Start menu. A desktop shortcut is offered as a tick box and is off by default.
 
-Prefer not to install anything? Take **Attune-0.2.4-win64.zip** (about 520 MB) from the same page instead,
+Prefer not to install anything? Take **Attune-0.2.5-win64.zip** (about 520 MB) from the same page instead,
 unzip it anywhere, and run `Attune.exe` from the folder.
 
 Either way, what happens next is in [docs/FIRST_RUN.md](docs/FIRST_RUN.md).
@@ -51,7 +51,7 @@ library up under the new recipe. That row only appears when there is something t
 `SHA256SUMS.txt` on the Releases page carries a checksum for both files.
 
 ```
-Get-FileHash .\AttuneSetup-0.2.4.exe -Algorithm SHA256
+Get-FileHash .\AttuneSetup-0.2.5.exe -Algorithm SHA256
 ```
 
 With Git Bash, WSL, macOS or Linux, `sha256sum -c SHA256SUMS.txt` checks both at once.
