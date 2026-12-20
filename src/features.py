@@ -513,15 +513,22 @@ def extract(path: str) -> dict | None:
         y = y[start:start + int(CENTER_SECONDS * sr)]
 
     try:
-        mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=N_MFCC)
+        # One spectrum, handed to the six calls that would each compute the same one again
+        # from `y` (librosa's own S= argument). The numbers are the same bit for bit: 30 of
+        # 30 songs on each of the six, a quarter second a song saved (2026-12-19,
+        # _build-log/vetting/shared-spectrum.txt). Tempo and chroma build their own, of
+        # another kind, and are left as they were.
+        S = np.abs(librosa.stft(y))
+        mfcc = librosa.feature.mfcc(
+            S=librosa.power_to_db(librosa.feature.melspectrogram(S=S ** 2, sr=sr)), sr=sr, n_mfcc=N_MFCC)
         chroma = librosa.feature.chroma_cqt(y=y, sr=sr)
-        contrast = librosa.feature.spectral_contrast(y=y, sr=sr)
-        centroid = librosa.feature.spectral_centroid(y=y, sr=sr)
-        bandwidth = librosa.feature.spectral_bandwidth(y=y, sr=sr)
-        rolloff = librosa.feature.spectral_rolloff(y=y, sr=sr)
+        contrast = librosa.feature.spectral_contrast(S=S, sr=sr)
+        centroid = librosa.feature.spectral_centroid(S=S, sr=sr)
+        bandwidth = librosa.feature.spectral_bandwidth(S=S, sr=sr)
+        rolloff = librosa.feature.spectral_rolloff(S=S, sr=sr)
         zcr = librosa.feature.zero_crossing_rate(y)
         rms = librosa.feature.rms(y=y)
-        flatness = librosa.feature.spectral_flatness(y=y)
+        flatness = librosa.feature.spectral_flatness(S=S)
         tempo = float(np.atleast_1d(librosa.feature.tempo(y=y, sr=sr))[0])
     except Exception as e:
         return {"error": f"the audio decoded but the analysis failed ({e.__class__.__name__}: {e})"}

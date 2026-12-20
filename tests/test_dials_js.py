@@ -43,7 +43,7 @@ function grab(name) {
   return src.slice(at, j + 1);
 }
 const names = ['captureEngineDefaults', 'applyEngineDefaults', 'paintEngineName', 'findRecipe',
-               'applyRecipe', 'selectRecipe', 'paintRecipeActions', 'applyFitDefaults', 'fitParams'];
+               'applyRecipe', 'selectRecipe', 'paintRecipeActions', 'applyFitDefaults', 'fitParams', 'filterRules'];
 const code = names.map(grab).join('\n');
 function el(v) {
   return { value: v, _attr: v, hidden: false, checked: false, disabled: false, title: '',
@@ -66,7 +66,7 @@ function boot(stats, ls, recipes) {
   const store = { get(k, d) { return ('attune.' + k) in ls ? JSON.parse(ls['attune.' + k]) : d; },
                   set(k, v) { ls['attune.' + k] = JSON.stringify(v); } };
   const ctx = { $: id => els[id], S: { stats }, store, RECIPES: recipes || [], curRecipe: '',
-    ENGINE_DEFAULTS: null, curCollection: '', Event: function () {},
+    ENGINE_DEFAULTS: null, curCollection: '', curFilter: null, Event: function () {},
     localStorage: { removeItem(k) { delete ls[k]; } },
     document: { querySelectorAll: () => chips }, String, Number, Math, parseFloat, Object };
   vm.createContext(ctx);

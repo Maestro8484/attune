@@ -20,6 +20,7 @@ analyze/embed) — newly-added tracks only appear after a restart.
 import argparse
 import functools
 import importlib.util
+import json
 import math
 import mimetypes
 import os
@@ -29,7 +30,7 @@ import threading
 from urllib.parse import urlsplit
 
 import numpy as np
-from flask import (Flask, Response, jsonify, redirect, render_template_string,
+from flask import (Flask, Response, g, jsonify, redirect, render_template_string,
                    request, send_file)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -573,7 +574,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # it did before, which is what the byte-identical regression gate relies on.
     coll_holder = {"resolver": None}     # filled when collections.py registers, below
 
-    def _collection_arg(source=None):
+    def _collection_only_arg(source=None):
         """(mask, info) from ?collection=<id> (or a POST body's "collection"). No
         collection means the full library. Raises ValueError on an unknown id."""
         src = source if source is not None else request.args
@@ -586,6 +587,64 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         if m is None:
             raise ValueError(f"no collection called {cid!r}")
         return m, info
+
+    # ---- the mix filter (2026-12-19, TODO.md row 75) ---------------------------------
+    # "Only songs where": a rule set in the shape auto-playlists already use
+    # (web/smartlists.py), sent with the request as rules=<json>. It marks the songs a pick
+    # may come from BEFORE any picking, the way a collection does, so a seed that sits far
+    # from the rule still gets a full list (a filter applied after ranking can come back
+    # empty). Three things make it differ from a collection:
+    #   - the seed is never tested against it: it only supplies the sound. The rows that
+    #     head a list and do not pass are named in collection.filter.outside, so the window
+    #     can mark them and leave them out of what is saved or sent;
+    #   - an ingredient that tests the same thing as the rule gets no say for that request
+    #     (FILTER_SILENCES): under "year is 2011 or more" the year ingredient would fill the
+    #     list with 2011, the nearest allowed year, whatever it sounds like;
+    #   - nothing is stored: the rule is evaluated on each request.
+    # With no rules sent every route answers exactly as it did before.
+    FILTER_SILENCES = {"year": "era", "genre": "genre"}
+
+    def _rules_arg(source=None):
+        """The rule set sent with this request, or None. Raises ValueError on a bad one."""
+        src = source
+        if src is None:
+            src = request.args if request.args.get("rules") else (request.get_json(silent=True) or {})
+        raw = src.get("rules") if hasattr(src, "get") else None
+        if not raw:
+            return None
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                raise ValueError("rules must be a rule set in JSON")
+        if not isinstance(raw, dict) or not isinstance(raw.get("conditions") or [], list):
+            raise ValueError("rules must be a rule set with a list of conditions")
+        return raw if raw.get("conditions") else None
+
+    def _collection_arg(source=None):
+        """(mask, info) for this request: the collection if one is named, narrowed by the
+        mix filter if rules are sent. No collection and no rules means the full library
+        (mask None). The collection's own mask is remembered for _seed_outside, which holds
+        a seed to the collection and never to the filter."""
+        cmask, info = _collection_only_arg(source)
+        g.attune_seed_mask = cmask
+        g.attune_filter = None
+        rules = _rules_arg(source)
+        if rules is None:
+            return cmask, info
+        fmask = np.zeros(len(eng.paths), dtype=bool)
+        idxs = [i for i in smartlists.evaluate(lib, rules) if i < len(fmask)]
+        fmask[idxs] = True
+        mask = fmask if cmask is None else (cmask & fmask)
+        words = smartlists.describe(rules)
+        silenced = sorted(FILTER_SILENCES[f] for f in smartlists.fields_used(rules) if f in FILTER_SILENCES)
+        info = dict(info)
+        info["filter"] = {"words": words, "leaves": int(mask.sum()), "of": int(info["size"]),
+                          "silenced": silenced, "outside": []}
+        info["name"] = f"songs where {words}" if not info["id"] else f"{info['name']}, where {words}"
+        info["size"] = int(mask.sum())
+        g.attune_filter = (fmask, info["filter"])
+        return mask, info
 
     def _fit_arg(source=None, clap_only=False):
         """The fit line for this request, or None for today's quota behaviour.
@@ -654,6 +713,15 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         """The first seed index that is not in the collection, or None. A seed becomes
         row one of the playlist, so a seed from outside the collection would put a
         song from outside it into the list."""
+        # The filter never refuses a seed; it only notes which of them do not pass, for the
+        # window to mark (see the mix filter block above).
+        flt = getattr(g, "attune_filter", None)
+        if flt is not None:
+            fmask, finfo = flt
+            for s in seeds:
+                if not fmask[s] and int(s) not in finfo["outside"]:
+                    finfo["outside"].append(int(s))
+            mask = getattr(g, "attune_seed_mask", None)      # the collection alone
         if mask is None:
             return None
         for s in seeds:
@@ -662,6 +730,18 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         return None
 
     def _stop_info(report, requested, returned, cinfo, min_fit):
+        """_stop_info_plain, and under a mix filter that leaves fewer songs than were asked
+        for, the sentence opens by saying so: the filter is never the silent reason a list
+        is short."""
+        out = _stop_info_plain(report, requested, returned, cinfo, min_fit)
+        f = cinfo.get("filter")
+        if f is not None and f["leaves"] < requested:
+            n = f["leaves"]
+            out["sentence"] = (f"Only {n:,} song{'' if n == 1 else 's'} pass{'es' if n == 1 else ''} "
+                               f"the filter ({f['words']}). " + out["sentence"])
+        return out
+
+    def _stop_info_plain(report, requested, returned, cinfo, min_fit):
         """Why the list stopped where it did, in one plain sentence plus the numbers
         behind it. Pool size sits beside every number (LAW 3). `report` is the
         engine walk's own account (hybrid._walk); None when the engine has no line."""
@@ -875,6 +955,8 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         report_rank = rank_map or {}
         where = cinfo["name"]
         own = "you own" if where == "Full library" else f"in {where}"
+        if cinfo.get("filter") and not cinfo["id"]:       # a mix filter on the whole library
+            own = f"where {cinfo['filter']['words']}"
         if kind == "blend" and len(seeds) >= 2:
             names = [_title_of(j) for j in seeds]
             like = f"{names[0]} and {names[1]}" if len(names) == 2 else f"{names[0]} and {len(names) - 1} more"
@@ -1228,6 +1310,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         funnel += [
             {"id": "pool", "n": pool, "label": "to choose from" if cinfo["name"] == "Full library" else f"in {cinfo['name']}",
              "note": (f"{pool:,} mixable songs, every one scored against the seed" if cinfo["name"] == "Full library"
+                      else f"{pool:,} songs pass the filter ({cinfo['filter']['words']}), every one scored" if cinfo.get("filter")
                       else f"the collection {cinfo['name']}: {pool:,} songs, every one scored")},
             {"id": "reach", "n": len([d for d in field if d["status"] != "next"]), "label": "looked at, best first",
              "note": f"Attune stopped looking at #{reach_depth:,}; every song ranked past it was never considered"},
@@ -1470,7 +1553,11 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             raise ValueError(f"the seed is not in the collection {cinfo['name']!r}")
         picks_i = _active_mix_indices(i, size, field, mask=mask, min_fit=min_fit,
                                       floor=_floor_arg(src, size, min_fit))
-        return [eng.paths[i]] + [eng.paths[pi] for pi in picks_i]
+        # A seed the mix filter does not pass heads the list on screen but is left out of
+        # what is saved or sent (the mix filter block near _collection_arg).
+        flt = getattr(g, "attune_filter", None)
+        head = [] if (flt is not None and i in flt[1]["outside"]) else [eng.paths[i]]
+        return head + [eng.paths[pi] for pi in picks_i]
 
     def _dedup_arg():
         f = request.args.get("dedup") or None
@@ -1492,6 +1579,15 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                 out[k] = max(0.0, min(float(v), 5.0))
             except ValueError:
                 pass
+        # The mix filter: an ingredient that tests what the rule tests gets no say.
+        try:
+            rules = _rules_arg()
+        except ValueError:
+            rules = None                 # the route's own _collection_arg reports a bad rule
+        if rules is not None:
+            for f in smartlists.fields_used(rules):
+                if f in FILTER_SILENCES:
+                    out[FILTER_SILENCES[f]] = 0.0
         return out
 
     def _with_weights(overrides, fn):
@@ -1592,6 +1688,20 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             if len(out) >= 50:
                 break
         return jsonify(results=out, truncated=len(out) >= 50)
+
+    @app.get("/api/mix/leaves")
+    def mix_leaves():
+        """How many songs a mix filter leaves to pick from, for the count the window shows
+        beside the filter before any mix is made: {leaves, of, words, silenced}. `of` is the
+        collection's size when one is named, else the mixable library."""
+        try:
+            mask, cinfo = _collection_arg()
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        f = cinfo.get("filter")
+        if f is None:
+            return jsonify(leaves=int(cinfo["size"]), of=int(cinfo["size"]), words="", silenced=[])
+        return jsonify(leaves=f["leaves"], of=f["of"], words=f["words"], silenced=f["silenced"])
 
     @app.get("/api/mix")
     @_locked
@@ -1926,8 +2036,14 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
             return jsonify(error=f"the seed is not in the collection {cinfo['name']!r}"), 400
         # A liked song is pinned into the list by the window, so a vote from outside
         # the collection would put an outside song on screen; refuse it here.
-        outside = _seed_outside(mask, *(liked + disliked))
+        # A vote is not a seed, so the mix filter holds for it too: `mask` here is the
+        # collection and the filter together.
+        outside = next((s for s in liked + disliked if mask is not None and not mask[s]), None)
         if outside is not None:
+            cm = getattr(g, "attune_seed_mask", None)
+            if cinfo.get("filter") and (cm is None or bool(cm[outside])):
+                return jsonify(error=f"{labels[outside]} does not pass the filter "
+                                     f"({cinfo['filter']['words']})"), 400
             return jsonify(error=f"{labels[outside]} is not in the collection {cinfo['name']!r}"), 400
         report = {}
         if adv is not None:
@@ -2690,7 +2806,14 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # ---- user data: ratings / play counts / tag editor / ReplayGain (userdata.py).
     # A tag edit must also refresh the precomputed search labels here and inside the
     # active V2 engine, or search would keep matching the OLD artist/title.
+    kept_info = {}                 # audioinfo.py's AudioInfo, once it is registered below
+
     def _on_tags_changed(i):
+        if kept_info.get("info") is not None:
+            try:                   # the track number the library file keeps follows the edit
+                kept_info["info"].reread_track(eng.paths[i])
+            except Exception:
+                pass               # the row falls back to reading the file, as before
         labels[i] = _label(eng, eng.paths[i])
         labels_lc[i] = labels[i].lower()
         if hasattr(active, "_labels"):
@@ -2754,6 +2877,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     ai_handles = audioinfo.register(app, {
         "db_path": db_path, "lib": lib, "locked": _locked,
     })
+    kept_info["info"] = ai_handles["info"]
 
     # ---- hot pool reload: POST /api/lib/reload rebuilds eng/active/labels/lib/ud from
     # the DB in a background thread and installs them without restarting the app

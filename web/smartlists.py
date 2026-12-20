@@ -140,14 +140,18 @@ def _make_predicate(cond):
             else (lambda lib, i: get(lib, i) <= rhs)
 
     if kind == "tags":
-        needle = str(val or "").casefold()
+        # A list of values means any of them (2026-12-19, for the mix filter's "Genre is any
+        # of"); one value is what it always was.
+        needles = ([str(v or "").casefold() for v in val] if isinstance(val, (list, tuple))
+                   else [str(val or "").casefold()])
         if op in ("contains", "is"):
             # membership / substring across the multi-valued genre tags
-            def pred(lib, i, needle=needle, exact=(op == "is")):
+            def pred(lib, i, needles=needles, exact=(op == "is")):
                 for t in get(lib, i):
                     tc = t.casefold()
-                    if (tc == needle) if exact else (needle in tc):
-                        return True
+                    for needle in needles:
+                        if (tc == needle) if exact else (needle in tc):
+                            return True
                 return False
             return pred
         if op == "not_contains":
@@ -169,6 +173,60 @@ def _make_predicate(cond):
         if op == "ends":          return s.endswith(needle)
         return False
     return tpred
+
+
+def fields_used(rules):
+    """The set of fields a rule set tests."""
+    return {c.get("field") for c in (rules.get("conditions") or []) if isinstance(c, dict)}
+
+
+_OP_WORDS = {"eq": "is {v}", "ne": "is not {v}", "gte": "is {v} or more", "lte": "is {v} or less",
+             "gt": "is over {v}", "lt": "is under {v}", "is": "is {v}", "is_not": "is not {v}",
+             "contains": "contains {v}", "not_contains": "does not contain {v}",
+             "starts": "starts with {v}", "ends": "ends with {v}",
+             "in_last_days": "in the last {v} days", "not_in_last_days": "not in the last {v} days",
+             "before_days": "more than {v} days ago"}
+_FIELD_WORDS = {"plays": "play count", "added": "date added", "last_played": "last played",
+                "length": "length in seconds"}
+
+
+def describe(rules):
+    """A rule set in plain words, for the mix bar and for the sentence that says why a list
+    stopped: "year is 2011 or more and rating is 4 or more"."""
+    def num(v):
+        f = _num(v)
+        return str(int(f)) if f == int(f) else str(f)
+
+    parts = []
+    for c in rules.get("conditions") or []:
+        field, op, v = c.get("field"), c.get("op"), c.get("value")
+        kind = FIELDS.get(field, ("text",))[0]
+        name = _FIELD_WORDS.get(field, str(field))
+        if kind == "bool":
+            parts.append(name if v in (True, "true", "1", 1, "yes") else f"not {name}")
+            continue
+        if field == "year":
+            # a year reads as a year: "2011 or later", and a range that starts at 1 is how
+            # "up to 1979" is asked without letting in the songs that have no year (0)
+            if op == "between" and isinstance(v, (list, tuple)) and len(v) == 2 and _num(v[0]) <= 1:
+                parts.append(f"year is {num(v[1])} or earlier")
+                continue
+            if op in ("gte", "lte") and not isinstance(v, (list, tuple)):
+                parts.append(f"year is {num(v)} or " + ("later" if op == "gte" else "earlier"))
+                continue
+        if op == "between" and isinstance(v, (list, tuple)) and len(v) == 2:
+            parts.append(f"{name} is {num(v[0])} to {num(v[1])}")
+            continue
+        if isinstance(v, (list, tuple)):
+            shown = " or ".join(str(x) for x in v)
+        else:
+            shown = num(v) if kind in ("num", "date") else str(v)
+        parts.append(f"{name} " + _OP_WORDS.get(op, str(op) + " {v}").format(v=shown))
+    joiner = " or " if (rules.get("match") or "all") == "any" else " and "
+    words = joiner.join(parts) or "every song"
+    if int(rules.get("limit") or 0) > 0:
+        words += f", the first {int(rules['limit'])}"
+    return words
 
 
 def evaluate(lib, rules):

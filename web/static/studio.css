@@ -208,6 +208,31 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
   padding:1px 8px; font-size:11px; color:var(--muted); }
 /* collections and the fit line, 2026-09-30 */
 #fromPill { cursor:pointer; white-space:nowrap; }
+/* the mix filter in force: same pill, accent edge, an x that clears it */
+#filterPill { cursor:pointer; white-space:nowrap; color:var(--fg); border-color:var(--accent);
+  max-width:38ch; overflow:hidden; text-overflow:ellipsis; }
+#filterPill b { margin-left:4px; color:var(--muted); font-weight:400; }
+#filterPill b:hover { color:var(--err); }
+/* the filter's fields in Mix options: three side by side, the count under them */
+#mixFilter .mfrow { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end; margin:4px 0 8px; }
+#mixFilter .mf { display:flex; flex-direction:column; gap:3px; }
+#mixFilter .mf.wide { flex:1 1 220px; min-width:200px; }
+#mixFilter .mfin { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; }
+#mixFilter input[type=number] { width:9ch; }
+#mixFilter #mfGenre { flex:1 1 12ch; min-width:12ch; }
+#mixFilter .gchip { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border:1px solid var(--accent);
+  border-radius:10px; font-size:.92em; cursor:pointer; white-space:nowrap; }
+#mixFilter .gchip b { color:var(--muted); font-weight:400; }
+#mixFilter .gchip:hover b { color:var(--err); }
+#mixFilter .mfsay { display:flex; gap:10px; align-items:center; margin:6px 0 4px; }
+#mixFilter #mfClear { white-space:nowrap; flex:none; }
+#mixFilter #mfLeaves.on { color:var(--fg); }
+#mixFilter #mfLeaves.few { color:var(--warn, var(--err)); }
+#mixFilter.bylist #mfFields { opacity:.45; }
+#mixFilter #mfNote { display:block; max-width:64ch; }
+/* a starting song the filter does not pass: marked in its row */
+td.c-title .outtag { margin-left:8px; font-size:.82em; color:var(--muted); border:1px solid var(--dim);
+  border-radius:8px; padding:0 6px; font-style:normal; white-space:nowrap; }
 #fromPill.coll { color:var(--fg); border-color:var(--accent); }
 /* the MusicIP-taught profile, named while it is on; compact, the bar has no room to spare at 1400 */
 #profilePill { cursor:pointer; white-space:nowrap; font-size:11px; padding-left:7px; padding-right:7px; color:var(--accent); border-color:color-mix(in srgb, var(--accent) 50%, transparent); }

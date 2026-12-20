@@ -510,11 +510,20 @@ const Trace = (() => {
      stage glows. The last bar is honest about the floor: a list filled in past the cut-off
      is wider than the songs that fit, so that bar shows the fit share solid and the rest
      hatched. Click a bar and the list becomes that population. */
+  // How a count of songs is tied to what the list drew from. A collection is a place
+  // ("in Road trip"); a filter on the whole library is named "songs where ..." by the
+  // server, and "in songs where" is not a sentence, so it reads "where ..." after the count.
+  function inWhat(name, withNoun) {
+    const f = /^songs where /.test(name);
+    if (withNoun) return f ? name : `songs in ${name}`;
+    return f ? name.slice(6) : `in ${name}`;
+  }
+
   function sieveLabel(s, t) {
     const coll = t.collection && t.collection !== 'Full library' ? t.collection : null;
     switch (s.id) {
       case 'lib': return 'in your library';
-      case 'pool': return coll ? `in ${coll}, every one scored` : 'can be mixed, every one scored against the seed';
+      case 'pool': return coll ? `${inWhat(coll)}, every one scored` : 'can be mixed, every one scored against the seed';
       case 'reach': {
         const pool = ((t.funnel || []).find(x => x.id === 'pool') || {}).n, n = Number(s.n) || 0;
         return 'looked at, closest first' + (pool && n && pool / n >= 3 ? ` · 1 in ${Math.round(pool / n).toLocaleString()} of those scored` : '');
@@ -1229,9 +1238,9 @@ const Trace = (() => {
   /* what is happening, one line at a time, each from the trace */
   function revealSteps(t) {
     const n = id => ((t.funnel || []).find(s => s.id === id) || {}).n;
-    const coll = t.collection && t.collection !== 'Full library' ? ` in ${t.collection}` : '';
+    const coll = t.collection && t.collection !== 'Full library' ? ` ${inWhat(t.collection, true)}` : '';
     const steps = [];
-    if (n('pool') != null) steps.push([RV.pool - 400, `Scoring all ${Number(n('pool')).toLocaleString()} songs${coll} against ${likeOf(t)}`]);
+    if (n('pool') != null) steps.push([RV.pool - 400, `Scoring all ${Number(n('pool')).toLocaleString()}${coll} against ${likeOf(t)}`]);
     if (n('reach') != null) steps.push([RV_WALK[0], `Walking out from the closest: ${Number(n('reach')).toLocaleString()} looked at`]);
     if (t.line != null && n('fit') != null) steps.push([RV_CUT, `The cut-off at ${pct(t.line)}: ${Number(n('fit')).toLocaleString()} sound enough like it`]);
     const field = t.field || [];

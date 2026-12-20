@@ -5,6 +5,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-19, a filter on the mix)
+
+- **Only songs where.** Mix options has a new block under the collection: hold a mix to a span of years, to songs you rated so many stars or more, to any of several genres, or to the rules of one of your auto-playlists. Attune applies it before it picks, so you get the closest songs that pass, not a list with the others pulled out afterwards. The line under the fields counts the songs that pass as you fill them in ("Leaves 2,204 of 21,183 songs"). A pill beside the collection pill shows the filter, and its x clears it. It holds for a mix, a blend, an adventure, radio and the list you get after a vote, and with a collection a song has to be in the collection and pass.
+- **The song you start from doesn't have to pass.** A 1966 song can start a mix of songs from 2011 on. It sets the sound, sits at the top marked "starting song, outside the filter", still plays, and is left out of what you save, export or send.
+- **What the filter decides stops scoring.** With a year in the filter, year no longer counts for or against a song, since every song left has already passed; the same goes for genre. The line under the filter says when that is happening.
+- **A filter that leaves too few says so.** Ask for 100 and only 27 songs pass, and the list says how many passed and why it is short. A song with no year never passes a year rule.
+
+### Changed (2026-12-19)
+
+- **A collection takes up to 5,000 songs from what is on screen.** It used to take the first 500 and stop without a word. Past 5,000 the window says so and points at the filter above, which has no limit.
+- **Preferences says what MusicIP is for.** The Engine field now reads "Auto: use MusicIP Mixer if it is running, else Attune's own", with a line under it, and the walkthrough has a paragraph on it. Nobody needs MusicIP; it is there for people who still run it.
+- **Track numbers are kept, not read from the file each time.** With the Track column on, every page used to open each of its songs to read the number. Attune now reads them once in the background (about three and a half minutes for 21,000 songs, the first time only) and keeps them. A page with the column on then comes up in about a quarter of a second, where one not seen before took 1.6. Editing a tag, or changing a file, updates the kept number.
+- **Opening Attune twice gives you the window you already have.** A second copy used to open beside the first, and the two wrote over each other's settings (with both saving as fast as they could, 130 of 600 saves failed). Now the second one brings the open window forward, out of the taskbar if it was minimized, and closes.
+- **Analyzing a song takes about a sixth less time, and writes the same numbers.** Six of the measurements each worked out the same picture of the song for themselves; they now share one. Checked on 30 songs, with the analyzer in the last release and the new one side by side: every stored number the same.
+
 ### Changed (2026-12-19, faster, and every list the same)
 
 Timed on a library of 21,183 songs, and on a made-up one of 511,440 built from it to see what a very large library does. Before and after, 709 mixes, radio batches, blends, adventures and list pages were compared song for song and score for score: none moved.

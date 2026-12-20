@@ -91,6 +91,12 @@ def _ensure_schema(db_path):
             codec       TEXT,
             read_at     INTEGER
         )""")
+        # The track number each file's tag says (2026-12-19), so a row of the song list never
+        # has to open the song file for it. Added to a table that already exists; an older
+        # Attune names its columns and never sees this one. NULL = not read yet, 0 = the tag
+        # has none.
+        if "track" not in {r[1] for r in con.execute("PRAGMA table_info(audioinfo)")}:
+            con.execute("ALTER TABLE audioinfo ADD COLUMN track INTEGER")
         con.commit()
     finally:
         con.close()
@@ -153,13 +159,15 @@ class AudioInfo:
         lib.channels = [None] * n
         lib.brmode = [""] * n
         lib.codec = [""] * n
+        lib.tracktag = [None] * n
         idx = {p: i for i, p in enumerate(lib.paths)}
         con = sqlite3.connect(_readonly_uri(self.db_path), uri=True)
         try:
-            for p, br, sr, ch, mode, codec in con.execute(
-                    "SELECT path, bitrate, sample_rate, channels, mode, codec FROM audioinfo"):
+            for p, br, sr, ch, mode, codec, track in con.execute(
+                    "SELECT path, bitrate, sample_rate, channels, mode, codec, track FROM audioinfo"):
                 i = idx.get(p)
                 if i is not None:
+                    lib.tracktag[i] = track
                     lib.bitrate[i] = br
                     lib.sample_rate[i] = sr
                     lib.channels[i] = ch
@@ -187,8 +195,60 @@ class AudioInfo:
             con.close()
         return [p for p in self.lib.paths if p not in have]
 
+    def untracked_paths(self):
+        """Pool paths whose row holds no track number yet, or whose file the scan has seen
+        change since the row was read, in pool order. On a library made before 2026-12-19
+        that is every song, once."""
+        want = set()
+        con = sqlite3.connect(_readonly_uri(self.db_path), uri=True)
+        try:
+            want = {p for (p,) in con.execute(
+                """SELECT a.path FROM audioinfo a LEFT JOIN tracks t ON t.path = a.path
+                   WHERE a.track IS NULL OR (t.mtime IS NOT NULL AND a.read_at IS NOT NULL
+                                             AND t.mtime > a.read_at)""")}
+        except sqlite3.OperationalError:
+            pass
+        finally:
+            con.close()
+        return [p for p in self.lib.paths if p in want]
+
+    def write_tracks(self, rows):
+        """rows: [(path, track)], for songs whose row is already there. One transaction,
+        retried, then mirrored into the live list so the column fills in without a reload."""
+        if not rows:
+            return
+        now = int(time.time())
+        for attempt in (1, 2, 3):
+            con = sqlite3.connect(self.db_path, timeout=30)
+            try:
+                con.execute("PRAGMA journal_mode=WAL")
+                con.executemany("UPDATE audioinfo SET track=?, read_at=? WHERE path=?",
+                                [(t, now, p) for p, t in rows])
+                con.commit()
+                break
+            except sqlite3.OperationalError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.2 * attempt)
+            finally:
+                con.close()
+        self._mirror_tracks(rows)
+
+    def _mirror_tracks(self, rows):
+        lib, idx = self.lib, self.lib.idx
+        for p, t in rows:
+            i = idx.get(p)
+            if i is not None and i < len(lib.tracktag):
+                lib.tracktag[i] = t
+                lib._trackno.pop(i, None)
+
+    def reread_track(self, path):
+        """Read one song's track number again and keep it; called when its tags were edited."""
+        if os.path.isfile(path):
+            self.write_tracks([(path, type(self.lib).tag_trackno(path))])
+
     def write_batch(self, rows):
-        """rows: [(path, br, sr, ch, mode, codec)]. One transaction, retried."""
+        """rows: [(path, br, sr, ch, mode, codec, track)]. One transaction, retried."""
         if not rows:
             return
         now = int(time.time())
@@ -198,13 +258,14 @@ class AudioInfo:
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executemany(
                     """INSERT INTO audioinfo(path, bitrate, sample_rate, channels,
-                                             mode, codec, read_at)
-                       VALUES(?,?,?,?,?,?,?)
+                                             mode, codec, track, read_at)
+                       VALUES(?,?,?,?,?,?,?,?)
                        ON CONFLICT(path) DO UPDATE SET bitrate=excluded.bitrate,
                          sample_rate=excluded.sample_rate, channels=excluded.channels,
-                         mode=excluded.mode, codec=excluded.codec,
+                         mode=excluded.mode, codec=excluded.codec, track=excluded.track,
                          read_at=excluded.read_at""",
-                    [(p, br, sr, ch, mode, codec, now) for p, br, sr, ch, mode, codec in rows])
+                    [(p, br, sr, ch, mode, codec, track, now)
+                     for p, br, sr, ch, mode, codec, track in rows])
                 con.commit()
                 break
             except sqlite3.OperationalError:
@@ -215,7 +276,8 @@ class AudioInfo:
                 con.close()
         # mirror into the live arrays so the columns fill in without a reload
         idx = self.lib.idx
-        for p, br, sr, ch, mode, codec in rows:
+        self._mirror_tracks([(r[0], r[6]) for r in rows])
+        for p, br, sr, ch, mode, codec, _track in rows:
             i = idx.get(p)
             if i is not None and i < len(self.lib.bitrate):
                 self.lib.bitrate[i] = br
@@ -240,6 +302,7 @@ class AudioInfoJob:
         self.failed = 0
         self.total = 0
         self.error = ""
+        self.only_track = set()
 
     def status(self):
         return {"running": self.running, "read": self.read, "failed": self.failed,
@@ -252,7 +315,11 @@ class AudioInfoJob:
                 raise RuntimeError("an audio-info pass is already running")
             info = self.info
             self.__init__(info)
-            todo = list(paths) if paths is not None else info.unread_paths()
+            # A song with no row gets everything read; a song whose row only lacks its track
+            # number gets that alone, one file open and not two.
+            self.only_track = set() if paths is not None else set(info.untracked_paths())
+            todo = list(paths) if paths is not None else info.unread_paths() + sorted(
+                self.only_track, key=info.lib.idx.get)
             self.total = len(todo)
             if not todo:
                 self.finished = int(time.time())
@@ -264,23 +331,36 @@ class AudioInfoJob:
 
     def _run(self, paths):
         try:
-            batch = []
+            batch, tracks = [], []
+            tag_trackno = type(self.info.lib).tag_trackno
             for p in paths:
                 if self.cancelled:
                     break
-                got = _probe(p) if os.path.isfile(p) else None
-                if got is None:
-                    # Row still written, with NULLs: a file that cannot be read must not
-                    # be re-probed on every launch. read_at records that we looked.
-                    self.failed += 1
-                    batch.append((p, None, None, None, "", ""))
+                there = os.path.isfile(p)
+                # The track number is kept only for a file that is there: a missing file
+                # stays unread (None), so a row still falls back as it always has.
+                track = tag_trackno(p) if there else None
+                if p in self.only_track:
+                    if there:
+                        tracks.append((p, track))
                 else:
-                    batch.append((p,) + got)
+                    got = _probe(p) if there else None
+                    if got is None:
+                        # Row still written, with NULLs: a file that cannot be read must not
+                        # be re-probed on every launch. read_at records that we looked.
+                        self.failed += 1
+                        batch.append((p, None, None, None, "", "", track))
+                    else:
+                        batch.append((p,) + got + (track,))
                 self.read += 1
                 if len(batch) >= _BATCH:
                     self.info.write_batch(batch)
                     batch = []
+                if len(tracks) >= _BATCH:
+                    self.info.write_tracks(tracks)
+                    tracks = []
             self.info.write_batch(batch)
+            self.info.write_tracks(tracks)
         except Exception as e:
             self.error = str(e)
         finally:
@@ -331,9 +411,8 @@ def register(app, ctx):
     # library, on a daemon thread, writing to an additive table. Subsequent launches
     # find nothing to do and start no thread at all.
     try:
-        missing = info.unread_paths()
-        if missing:
-            job.start(missing)
+        if info.unread_paths() or info.untracked_paths():
+            job.start()
     except Exception:
         pass        # never let bookkeeping stop the app from serving
 

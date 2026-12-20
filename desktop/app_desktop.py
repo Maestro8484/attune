@@ -47,6 +47,7 @@ import mutagen       # noqa: F401
 import requests      # noqa: F401  (MusicIP adapter + Plex export)
 import webview
 
+import onecopy       # one window per settings folder
 import worker_entry  # shared with analyzer_main.py (AttuneAnalyzer.exe)
 
 
@@ -415,6 +416,12 @@ def main():
         return
 
     cfg = _load_config(_base_dir())
+    # One Attune per settings folder: a second copy asks the first to come forward and
+    # closes, before it reads or writes anything (desktop/onecopy.py says why).
+    held = onecopy.first_copy(cfg.config_dir())
+    if held is None:
+        print("Attune is already open; its window has been asked to come forward")
+        return
     settings = cfg.load()
 
     # DB: settings.json first (the one source of truth), then ATTUNE_DB, then the legacy
@@ -504,6 +511,7 @@ def main():
                           width=win_w, height=win_h, x=win_x, y=win_y,
                           min_size=(_MIN_W, _MIN_H))
     _bind_geometry_persistence(window, cfg)
+    onecopy.answer(held)      # from here a second copy's ring brings this window forward
     # webview.start(func) runs func on a worker thread only AFTER the GUI is up --
     # pywebview's own documented idiom. Starting the loader any earlier makes it
     # contend for the GIL with window creation and delays the very thing we want

@@ -35,6 +35,8 @@
   <!-- Which songs the next mix may draw from. Always visible, so nobody has to remember
        whether a collection is switched on; click to open Mix options and change it. -->
   <span id="fromPill" class="pill" title="Which songs the next mix may draw from. Click to change.">from: Full library</span>
+  <!-- The mix filter in force (2026-12-19). Hidden when there is none; the x clears it. -->
+  <span id="filterPill" class="pill" hidden title="Only songs that pass this may be picked for the next mix. Click to change it; the x clears it."><span id="filterPillText"></span> <b id="filterPillX" title="Clear the filter">&#10005;</b></span>
   <!-- Shown only while the app runs the MusicIP-taught profile (started with it on purpose;
        never the default), so the reason a list sounds different is in sight. -->
   <span id="profilePill" class="pill" hidden title="Mixes are scored by the MusicIP-taught profile: the sound fingerprint through a model taught by MusicIP Mixer's own lists, nothing else. It is on because Attune was started with it; the default is the sound profile. Click for Mix options.">MusicIP-taught</span>
@@ -175,8 +177,40 @@
       <option value="">Full library</option>
     </select></label>
   <div class="btnrow">
-    <button id="btnCollSave" class="chip" title="Save the songs on screen (or the selected ones) as a new named collection, up to 500 songs">Save what's on screen as a collection…</button>
+    <button id="btnCollSave" class="chip" title="Save the songs on screen (or the selected ones) as a new named collection, up to 5,000 songs">Save what's on screen as a collection…</button>
     <button id="btnCollDelete" class="chip" hidden title="Delete the chosen collection. The songs stay in the library">Delete collection</button>
+  </div>
+
+  <!-- The mix filter (2026-12-19): a rule every pick must pass, checked before any picking.
+       Sent with every mix request beside the collection (fitParams()); the song a mix
+       starts from is never tested against it. studio.js, "the mix filter". -->
+  <div class="expsep">Only songs where</div>
+  <div id="mixFilter">
+    <div class="mfrow" id="mfFields">
+      <label class="mf"><span class="k">Year</span>
+        <span class="mfin"><input id="mfYearFrom" type="number" min="1000" max="2999" step="1" placeholder="from" title="Earliest year a picked song may have. Empty: no earliest year">
+        <span class="k">to</span>
+        <input id="mfYearTo" type="number" min="1000" max="2999" step="1" placeholder="to" title="Latest year a picked song may have. Empty: no latest year"></span></label>
+      <label class="mf"><span class="k">Rating at least</span>
+        <select id="mfRating" title="Only songs you rated this many stars or more">
+          <option value="">any</option>
+          <option value="1">1 star</option><option value="2">2 stars</option><option value="3">3 stars</option>
+          <option value="4">4 stars</option><option value="5">5 stars</option>
+        </select></label>
+      <label class="mf wide"><span class="k">Genre is any of</span>
+        <span class="mfin"><span id="mfGenreChips"></span>
+        <input id="mfGenre" list="mfGenreList" placeholder="pick a genre" title="Pick one of your library's genres; pick again to add another. A song passes if it has any of them">
+        <datalist id="mfGenreList"></datalist></span></label>
+    </div>
+    <label class="row"><span class="k">or the rules of an auto-playlist</span>
+      <select id="mfSmart" title="Use a saved auto-playlist's rules as the filter instead of the three fields above">
+        <option value="">none</option>
+      </select></label>
+    <div class="mfsay">
+      <span id="mfLeaves" class="hint">No filter: any song may be picked.</span>
+      <button id="mfClear" class="chip" hidden title="Remove the filter, so any song may be picked again">Clear filter</button>
+    </div>
+    <span class="hint" id="mfNote">The song a mix starts from does not have to pass: it sets the sound, heads the list marked, and is left out of what you save or send. A song with no year never passes a year rule.</span>
   </div>
   <label class="chk" title="On: a mix stops when the next-best song no longer fits, so asking for 50 can return 12; it still keeps the share below, marked, so it is never empty. Off: the count is a quota and the list is padded with the nearest songs however poor"><input id="fitMax" type="checkbox" checked> Stop when songs stop fitting (count is a maximum)</label>
   <label class="row"><span class="k">Cut-off <span class="tag">provisional</span></span>
@@ -932,7 +966,7 @@
           <div class="tabpage" data-page="mixing" hidden>
             <div class="prefrow"><span class="k">Engine</span>
               <div class="v"><select id="prefEngine">
-                  <option value="auto">Auto — probe MusicIP, fall back to V2</option>
+                  <option value="auto">Auto: use MusicIP Mixer if it is running, else Attune's own</option>
                   <option value="v2">Attune V2 (built-in)</option>
                   <option value="musicip">MusicIP Mixer (needs its API running)</option>
                   <!-- "Learned metric" was removed on 2026-09-21. Choosing it did not
@@ -945,7 +979,8 @@
                        it up properly needs an ear test (LAW 1). POST /api/settings
                        refuses the value too, so a script cannot set what this no longer
                        offers. -->
-                </select><span class="hint">Needs restart.</span></div></div>
+                </select><span class="hint">Needs restart.</span>
+                <span class="hint" id="prefEngineWhat" style="display:block;margin-top:6px;max-width:64ch">MusicIP Mixer is an older playlist program (2008). If you still have it, Attune can ask it to pick the songs and show its list in this window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then choose MusicIP here. Without MusicIP nothing is missing: Attune picks with its own engine.</span></div></div>
             <div class="prefrow"><span class="k">Default recipe</span>
               <div class="v"><select id="prefDefaultRecipe">
                   <option value="">- engine defaults -</option>

@@ -28,9 +28,21 @@ STUDIO_JS = os.path.join(os.path.dirname(HERE), "web", "static", "studio.js")
 from test_collections_fit import client      # noqa: E402,F401
 
 
+def _pass_finished(client):
+    """Wait for the background pass that keeps each song's details (web/audioinfo.py)."""
+    import time
+    for _ in range(200):
+        if not client.get("/api/lib/audioinfo/status").get_json()["running"]:
+            return
+        time.sleep(0.05)
+    raise AssertionError("the background pass did not finish")
+
+
 @pytest.fixture()
-def tag_reads(monkeypatch):
-    """Every tag read the server makes, as the list of files opened; each file says track 7."""
+def tag_reads(monkeypatch, client):
+    """Every tag read the server makes from here on, as the list of files opened; each file
+    says track 7. The background pass is let finish first, so what is counted is what rows read."""
+    _pass_finished(client)
     import mutagen
     opened = []
 
@@ -50,15 +62,18 @@ def test_no_file_is_opened_when_the_column_is_off(client, tag_reads):
     assert tag_reads == []
     assert all(r["track"] == 0 for r in off["rows"])
 
+    # Column on. Since 2026-12-19 the library file keeps each song's track number, read once by
+    # the background pass, so these rows open no file either (tests/test_track_number_kept.py
+    # holds the other half: a song not read yet is still read from its file).
     on = client.get("/api/lib/tracks?limit=10").get_json()
-    assert len(tag_reads) == 10
-    assert all(r["track"] == 7 for r in on["rows"])
+    assert tag_reads == []
+    assert all(isinstance(r["track"], int) for r in on["rows"])
     strip = lambda rows: [{k: v for k, v in r.items() if k != "track"} for r in rows]
     assert strip(on["rows"]) == strip(off["rows"])
     assert {k: v for k, v in on.items() if k != "rows"} == {k: v for k, v in off.items() if k != "rows"}
 
-    # the numbers now sit in memory, and a window with the column off is still told 0:
-    # what a row says must not depend on what somebody looked at earlier
+    # a window with the column off is still told 0: what a row says must not depend on what
+    # somebody looked at earlier
     again = client.get("/api/lib/tracks?limit=10&tn=0").get_json()
     assert all(r["track"] == 0 for r in again["rows"])
 
@@ -68,7 +83,7 @@ def test_the_rows_a_mix_is_shown_with_follow_the_same_rule(client, tag_reads):
     assert [r["i"] for r in off] == [20, 21, 22] and tag_reads == []
     assert all(r["track"] == 0 for r in off)
     on = client.get("/api/lib/rows?i=20&i=21&i=22").get_json()["rows"]
-    assert len(tag_reads) == 3 and all(r["track"] == 7 for r in on)
+    assert tag_reads == [] and all(isinstance(r["track"], int) for r in on)
 
 
 HARNESS = r"""

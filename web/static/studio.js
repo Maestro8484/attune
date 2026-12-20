@@ -251,6 +251,10 @@ function mixParams() {
 function fitParams(clapOnly) {
   const out = {};
   if (curCollection) out.collection = curCollection;
+  // the mix filter, as the rule set the server evaluates (JSON text: a query string and a
+  // JSON body both carry it as is)
+  const rules = filterRules(curFilter);
+  if (rules) out.rules = JSON.stringify(rules);
   if ($('fitMax').checked) {
     out.max = '1';
     const raw = clapOnly ? $('clapLine').value : $('fitLine').value;
@@ -460,6 +464,188 @@ function bindRecipeEvents() {
   $('btnRecipeSetDefault').onclick = setDefaultRecipe;
 }
 
+/* ------------------------------------------------------------------ the mix filter
+   "Only songs where" (2026-12-19): a rule every pick must pass, checked by the server
+   before any picking, so a starting song far from the rule still gets a full list. It is
+   remembered in this browser like the collection is and sent with every mix request by
+   fitParams(); the server holds no "current filter". The pill on the mix bar says it is
+   on. The three fields and an auto-playlist's rules are either-or: choosing an
+   auto-playlist greys the fields.
+   The starting song is never tested: when it does not pass, the server names it
+   (collection.filter.outside), its row is marked, and sendIds() leaves it out of what is
+   saved, exported or sent. */
+const FILTER_NONE = { yf: '', yt: '', rating: '', genres: [], smart: '', smartName: '', smartRules: null };
+let curFilter = normFilter(store.get('mixFilter', null));
+let FILTER_GENRES = [];        // the library's own genre names, loaded when the field is first used
+let FILTER_LISTS = [];         // saved auto-playlists [{id,name,rules}]
+
+function normFilter(f) {
+  const o = Object.assign({}, FILTER_NONE, (f && typeof f === 'object') ? f : {});
+  o.genres = Array.isArray(o.genres) ? o.genres.map(String) : [];
+  o.smart = o.smart == null ? '' : String(o.smart);
+  if (!o.smart) { o.smartName = ''; o.smartRules = null; }
+  return o;
+}
+/* The rule set a filter stands for, in the shape auto-playlists use, or null for none. */
+function filterRules(f) {
+  if (!f) return null;
+  if (f.smart) {
+    const r = f.smartRules;
+    return (r && Array.isArray(r.conditions) && r.conditions.length) ? r : null;
+  }
+  const c = [];
+  const yf = parseInt(f.yf, 10) || 0, yt = parseInt(f.yt, 10) || 0;
+  if (yf > 0 && yt > 0) c.push({ field: 'year', op: 'between', value: [Math.min(yf, yt), Math.max(yf, yt)] });
+  else if (yf > 0) c.push({ field: 'year', op: 'gte', value: yf });
+  // from 1, not from 0: a song with no year is stored as 0 and is not "before" anything
+  else if (yt > 0) c.push({ field: 'year', op: 'between', value: [1, yt] });
+  const r = parseInt(f.rating, 10) || 0;
+  if (r > 0) c.push({ field: 'rating', op: 'gte', value: Math.min(r, 5) });
+  if (f.genres && f.genres.length) c.push({ field: 'genre', op: 'is', value: f.genres.slice() });
+  return c.length ? { match: 'all', conditions: c } : null;
+}
+/* The same filter in a few words, for the pill. '' when there is none. */
+function filterWords(f) {
+  if (!filterRules(f)) return '';
+  if (f.smart) return 'the rules of ' + (f.smartName || 'an auto-playlist');
+  const w = [];
+  const yf = parseInt(f.yf, 10) || 0, yt = parseInt(f.yt, 10) || 0;
+  if (yf > 0 && yt > 0) w.push(Math.min(yf, yt) === Math.max(yf, yt) ? String(yf) : Math.min(yf, yt) + ' to ' + Math.max(yf, yt));
+  else if (yf > 0) w.push(yf + ' or later');
+  else if (yt > 0) w.push(yt + ' or earlier');
+  const r = parseInt(f.rating, 10) || 0;
+  if (r > 0) w.push(r >= 5 ? '5 stars' : r + ' stars or more');
+  if (f.genres && f.genres.length) w.push(f.genres.join(' or '));
+  return w.join(', ');
+}
+/* What a save, an export or a send takes from a list: everything but the starting songs
+   the filter did not pass. */
+function keepIds(ids, outside) {
+  return (outside && outside.length) ? ids.filter(i => !outside.includes(i)) : ids;
+}
+function sendIds() {
+  const ids = listIds();
+  return S.view === 'mix' ? keepIds(ids, S.outside) : ids;
+}
+/* Which seed songs the answer says do not pass the filter the list was made under. */
+function noteFilter(j) {
+  const f = j && j.collection && j.collection.filter;
+  S.outside = (f && Array.isArray(f.outside)) ? f.outside.slice() : [];
+}
+
+function setFilter(f) {
+  const was = JSON.stringify(filterRules(curFilter));
+  curFilter = normFilter(f);
+  store.set('mixFilter', curFilter);
+  // votes belong to the pool they were cast in, as with a collection (selectCollection)
+  if (JSON.stringify(filterRules(curFilter)) !== was) { S.liked = []; S.disliked = []; S.likedArtists = []; S.dislikedArtists = []; }
+  paintFilter();
+  refreshLeaves();
+}
+function paintFilter() {
+  const f = curFilter;
+  $('mfYearFrom').value = f.yf; $('mfYearTo').value = f.yt; $('mfRating').value = f.rating;
+  $('mfGenreChips').innerHTML = f.genres.map((g, k) =>
+    `<span class="gchip" data-k="${k}" title="Remove ${esc(g)}">${esc(g)} <b>&#10005;</b></span>`).join('');
+  const sel = $('mfSmart');
+  sel.innerHTML = '<option value="">none</option>' + FILTER_LISTS.map(l =>
+    `<option value="${esc(String(l.id))}">${esc(l.name)}</option>`).join('');
+  if (f.smart && !FILTER_LISTS.some(l => String(l.id) === f.smart)) {
+    sel.insertAdjacentHTML('beforeend', `<option value="${esc(f.smart)}">${esc(f.smartName || 'auto-playlist')}</option>`);
+  }
+  sel.value = f.smart;
+  $('mixFilter').classList.toggle('bylist', !!f.smart);
+  const words = filterWords(f);
+  $('filterPill').hidden = !words;
+  $('filterPillText').textContent = words ? 'only: ' + words : '';
+  $('mfClear').hidden = !words;
+}
+/* "leaves 2,204 of 21,183 songs", asked of the server as the fields change. */
+let leavesTimer = 0, leavesAsk = 0;
+function refreshLeaves() {
+  clearTimeout(leavesTimer);
+  leavesTimer = setTimeout(async () => {
+    const el = $('mfLeaves');
+    const rules = filterRules(curFilter);
+    if (!rules) { el.className = 'hint'; el.textContent = 'No filter: any song may be picked.'; return; }
+    const ask = ++leavesAsk;
+    const p = new URLSearchParams();
+    if (curCollection) p.set('collection', curCollection);
+    p.set('rules', JSON.stringify(rules));
+    try {
+      const j = await jget('/api/mix/leaves?' + p);
+      if (ask !== leavesAsk) return;                 // a newer answer is on its way
+      el.textContent = leavesSentence(j, Math.min(Math.max(+$('mixSize').value || 100, 20), 150),
+                                      $('sizeType').value === 'tracks', S.stats && S.stats.engine === 'musicip');
+      el.className = 'hint on' + (j.leaves < 20 ? ' few' : '');
+    } catch (e) { if (ask === leavesAsk) { el.className = 'hint few'; el.textContent = e.message; } }
+  }, 250);
+}
+function leavesSentence(j, asked, byCount, musicip) {
+  const n = x => Number(x).toLocaleString('en-US');
+  let t = j.leaves ? `Leaves ${n(j.leaves)} of ${n(j.of)} songs.` : `Leaves none of ${n(j.of)} songs: nothing can be picked.`;
+  if (j.leaves && byCount && j.leaves < asked) t += ` That is fewer than the ${asked} asked for, so a list will be that short.`;
+  const off = (j.silenced || []).map(k => k === 'era' ? 'year' : k);
+  if (off.length) t += ` The filter decides ${off.join(' and ')}, so the ${off.join(' and ')} ingredient${off.length > 1 ? 's sit' : ' sits'} out of these mixes.`;
+  if (musicip) t += ' MusicIP picks first and the filter is applied after, so a list can come back short.';
+  return t;
+}
+async function loadFilterLists() {
+  try { FILTER_LISTS = (await jget('/api/smartlist/list')).smartlists || []; } catch { return; }
+  if (curFilter.smart) {
+    const l = FILTER_LISTS.find(x => String(x.id) === curFilter.smart);
+    // the auto-playlist was deleted or its rules edited since: follow it, or let go
+    if (!l) { toast('The auto-playlist the mix filter used is gone, so the filter is off', true); return setFilter(FILTER_NONE); }
+    if (JSON.stringify(l.rules) !== JSON.stringify(curFilter.smartRules) || l.name !== curFilter.smartName) {
+      return setFilter({ ...curFilter, smartName: l.name, smartRules: l.rules });
+    }
+  }
+  paintFilter();
+}
+async function loadFilterGenres() {
+  if (FILTER_GENRES.length) return;
+  try {
+    FILTER_GENRES = ((await jget('/api/lib/facets')).genres || []).map(g => g.name);
+    $('mfGenreList').innerHTML = FILTER_GENRES.map(g => `<option value="${esc(g)}"></option>`).join('');
+  } catch { /* the field still takes a typed name */ }
+}
+function addFilterGenre(typed) {
+  const t = String(typed || '').trim();
+  if (!t) return;
+  const g = FILTER_GENRES.find(x => x.toLowerCase() === t.toLowerCase());
+  if (!g && FILTER_GENRES.length) return toast(`No genre called "${t}" in your library`, true);
+  const name = g || t;
+  $('mfGenre').value = '';
+  if (curFilter.genres.some(x => x.toLowerCase() === name.toLowerCase())) return;
+  setFilter({ ...curFilter, smart: '', genres: [...curFilter.genres, name] });
+}
+function initMixFilter() {
+  const typed = () => setFilter({ ...curFilter, smart: '', yf: $('mfYearFrom').value.trim(), yt: $('mfYearTo').value.trim(), rating: $('mfRating').value });
+  for (const id of ['mfYearFrom', 'mfYearTo', 'mfRating']) $(id).addEventListener('change', typed);
+  const ge = $('mfGenre');
+  ge.addEventListener('focus', loadFilterGenres);
+  // picking from the list fires `input` with the whole name; typing waits for Enter
+  ge.addEventListener('input', () => { if (FILTER_GENRES.includes(ge.value)) addFilterGenre(ge.value); });
+  ge.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFilterGenre(ge.value); } });
+  $('mfGenreChips').addEventListener('click', e => {
+    const c = e.target.closest('.gchip'); if (!c) return;
+    e.preventDefault();
+    setFilter({ ...curFilter, genres: curFilter.genres.filter((_, k) => k !== +c.dataset.k) });
+  });
+  $('mfSmart').addEventListener('focus', loadFilterLists);
+  $('mfSmart').addEventListener('change', () => {
+    const l = FILTER_LISTS.find(x => String(x.id) === $('mfSmart').value);
+    setFilter(l ? { ...curFilter, smart: String(l.id), smartName: l.name, smartRules: l.rules } : { ...curFilter, smart: '' });
+  });
+  $('mfClear').onclick = () => { setFilter(FILTER_NONE); toast('Filter cleared: any song may be picked'); };
+  $('filterPillX').onclick = e => { e.stopPropagation(); setFilter(FILTER_NONE); toast('Filter cleared: any song may be picked'); };
+  $('filterPill').onclick = () => $('btnOptions').click();
+  $('mixSize').addEventListener('change', refreshLeaves);
+  paintFilter();
+  refreshLeaves();
+  loadFilterLists();
+}
+
 /* ------------------------------------------------------------------ collections
    A collection is a saved subset of the library the next mix may draw from
    (web/collections.py: one JSON file per collection in the app's settings folder,
@@ -469,7 +655,8 @@ function bindRecipeEvents() {
    the next mix, so nobody has to remember. */
 let COLLECTIONS = [];          // [{id,name,size,missing}] from /api/collection/list
 let curCollection = store.get('collection', '') || '';   // '' = the full library
-const COLLECTION_MAX = 500;    // what "save what's on screen" takes at most
+const COLLECTION_MAX = 5000;   // what "save what's on screen" takes at most: the server's own limit (MAX_SONGS in web/collection.py)
+const COLLECTION_PAGE = 500;   // the most rows the song-list route answers in one request
 
 async function loadCollections() {
   let listed = true;
@@ -526,6 +713,7 @@ function selectCollection(id, { persist = true } = {}) {
   document.querySelectorAll('#collList li[data-cid]').forEach(l =>
     l.classList.toggle('src', l.dataset.cid === curCollection));
   paintFromPill();
+  refreshLeaves();
   const c = findCollection(curCollection);
   toast(c ? `Next mix draws from ${c.name} (${fmt(c.size)} songs)` : 'Next mix draws from the full library');
 }
@@ -533,7 +721,8 @@ function selectCollection(id, { persist = true } = {}) {
 /* The songs "on screen", as pool indices: the selection if there is one, else the
    whole list of the current view. The library and smart views are paged, so those
    are re-fetched at the collection cap with the same filters the page was built with;
-   a filter with more songs than the cap keeps the first COLLECTION_MAX and says so. */
+   a filter with more songs than the cap keeps the first COLLECTION_MAX and says so
+   (collectionTake). */
 async function currentScreenIds() {
   const sel = selectedIds();
   if (sel.length) return { ids: sel, total: sel.length, what: `${sel.length} selected songs` };
@@ -552,19 +741,38 @@ async function currentScreenIds() {
   const p = facetQS();
   if (S.smart) p.set('smart', S.smart);
   applySortParams(p);
-  p.set('offset', 0); p.set('limit', COLLECTION_MAX);
-  const j = await jget('/api/lib/tracks?' + p);
-  const ids = (j.rows || []).filter(r => r.i >= 0).map(r => r.i);
-  return { ids, total: j.total, what: S.smart ? SMART_LABELS[S.smart] : 'the library as filtered' };
+  // Asked a page at a time, because the route answers at most COLLECTION_PAGE rows, and without
+  // track numbers (tn=0): a collection keeps which songs, and nothing here shows a number.
+  p.set('tn', '0'); p.set('limit', COLLECTION_PAGE);
+  const ids = []; let total = 0;
+  for (let off = 0; off < COLLECTION_MAX; off += COLLECTION_PAGE) {
+    p.set('offset', off);
+    const j = await jget('/api/lib/tracks?' + p);
+    const rows = j.rows || [];
+    total = j.total || 0;
+    for (const r of rows) if (r.i >= 0) ids.push(r.i);
+    if (rows.length < COLLECTION_PAGE || off + rows.length >= total) break;
+  }
+  return { ids, total, what: S.smart ? SMART_LABELS[S.smart] : 'the library as filtered' };
+}
+
+/* What a collection takes of the songs on screen: each song once, at most `max`, and the words
+   that say so when there were more. `total` is how many the screen holds when only the first
+   `max` were fetched. */
+function collectionTake(ids, total, max) {
+  const all = [...new Set(ids)];
+  const taken = all.slice(0, max);
+  const of = all.length + Math.max(0, (total || 0) - ids.length);   // plus the songs on screen that were never fetched
+  const note = of > taken.length
+    ? ` (the first ${taken.length.toLocaleString('en-US')} of ${of.toLocaleString('en-US')}: a collection holds at most ${max.toLocaleString('en-US')} songs; for more, use Only songs where in Mix options)` : '';
+  return { ids: taken, note };
 }
 
 async function saveCollectionFromScreen() {
   let got;
   try { got = await currentScreenIds(); } catch (e) { return toast(e.message, true); }
-  let ids = [...new Set(got.ids)];
+  const { ids, note } = collectionTake(got.ids, got.total, COLLECTION_MAX);
   if (!ids.length) return toast('Nothing on screen to save', true);
-  let note = '';
-  if (ids.length > COLLECTION_MAX) { note = ` (first ${COLLECTION_MAX} of ${fmt(got.total)})`; ids = ids.slice(0, COLLECTION_MAX); }
   const name = prompt(`Name for this collection: ${ids.length} songs from ${got.what}${note}`, '');
   if (name == null || !name.trim()) return;
   try {
@@ -636,6 +844,7 @@ async function initCollections() {
   const ff = store.get('fitFloor', null);
   if (ff != null) $('fitFloor').value = ff;
   await loadCollections();
+  initMixFilter();
   $('collSel').addEventListener('change', () => selectCollection($('collSel').value));
   $('btnCollSave').onclick = saveCollectionFromScreen;
   $('btnCollDelete').onclick = deleteCollection;
@@ -892,7 +1101,7 @@ function renderRows(rows, opts = {}) {
   // honoured on the next launch instead of being overridden. See restoreLastMix() below.
   store.set('lastMix', ((S.view === 'mix' || S.view === 'magic') && S.seed != null && S.mix.length) ?
     { seed: S.seed, seeds: S.seeds, seedTail: S.seedTail, kind: S.kind, advSize: S.advSize,
-      mix: S.mix,
+      mix: S.mix, outside: S.outside || [],
       // the engine's account of that run and its stop sentence travel with the list, so
       // the strip and the Fit column come back with it; nothing is recomputed
       trace: S.trace || null, stop: S.stop || null } : null);
@@ -947,6 +1156,7 @@ function rowsHtml(rows, opts = {}) {
     // every seed song of a mix is marked, not just the first (a Blend's, an Adventure's ends)
     const seedRow = (seed !== null && r.i === seed) || (S.view === 'mix' && isSeed(r.i));
     if (seedRow) cls.push('seed');
+    const outsideRow = S.view === 'mix' && !!S.outside && S.outside.includes(r.i);
     // "More Like This" anchors: pinned under the seed with the green edge + badge
     if (S.view === 'mix' && !seedRow && S.liked.includes(r.i)) cls.push('pinned');
     if (r.missing) cls.push('missing');
@@ -964,7 +1174,8 @@ function rowsHtml(rows, opts = {}) {
       if (c.id === 'status' && r.status !== 'Analyzed') {
         extra = (r.status === 'Unanalyzable') ? ' no bad' : ' no';
       }
-      const cell = cellHtml(c, r, k) + (tune && c.id === 'title' ? tuneHtml(r.i) : '');
+      const cell = cellHtml(c, r, k) + (tune && c.id === 'title' ? tuneHtml(r.i) : '')
+        + (c.id === 'title' && outsideRow ? '<span class="outtag" title="This song set the sound, but it does not pass the filter the list was made under, so it is left out of what you save, export or send.">starting song, outside the filter</span>' : '');
       // A path is wider than any sane column, so the cell truncates and hover shows
       // the whole thing rather than forcing the table to scroll to read one row.
       // The Status cell borrows the SAME per-cell mechanism for the reason a track
@@ -1093,7 +1304,7 @@ function sendSay(cls, text) {
 function paintSendBar(ordered) {
   $('sendBar').hidden = !ordered;
   if (!ordered) return;
-  const ids = listIds();
+  const ids = sendIds();
   const secsOf = new Map(S.rows.map(r => [r.i, r.seconds || 0]));
   const secs = ids.reduce((a, i) => a + (secsOf.get(i) || 0), 0);
   $('sendReadout').textContent = `${ids.length} TRACK${ids.length === 1 ? '' : 'S'}`
@@ -1121,7 +1332,7 @@ async function sendPlexNow() {
     if (tab) tab.click();
     return;
   }
-  const ids = listIds();
+  const ids = sendIds();
   if (!ids.length) return sendSay('err', 'Nothing to send');
   const isMix = S.view === 'mix' && S.seed != null;
   // A mix keeps its "like <song>" title; anything else is named for itself (as exportPlex).
@@ -1136,7 +1347,7 @@ async function sendPlexNow() {
   finally { $('sendPlex').disabled = false; }
 }
 async function sendUsbNow() {
-  const ids = listIds();
+  const ids = sendIds();
   if (!ids.length) return sendSay('err', 'Nothing to send');
   const picked = await Prefs.pickFolder(copyDest || '');
   if (!picked) return;
@@ -1148,7 +1359,7 @@ async function sendUsbNow() {
 function openSaveNew() {
   const box = $('saveNewBox');
   if (!box.hidden) { box.hidden = true; return; }
-  if (!listIds().length) return toast('Nothing to save', true);
+  if (!sendIds().length) return toast('Nothing to save', true);
   $('saveNewMsg').textContent = ''; $('saveNewMsg').className = 'msg';
   const sr = S.view === 'mix' ? S.rows.find(r => r.i === S.seed) : null;
   $('saveNewName').value = S.view === 'playlist' && S.plex ? S.plex.title + ' (copy)'
@@ -1162,7 +1373,7 @@ function openSaveNew() {
 }
 
 async function saveNew() {
-  const ids = listIds();
+  const ids = sendIds();
   const name = $('saveNewName').value.trim();
   const msg = $('saveNewMsg');
   if (!name) { msg.className = 'msg err'; msg.textContent = 'Type a name first'; return; }
@@ -1536,7 +1747,7 @@ function pinSeeds(ids) {
 function mixSnap() {
   return JSON.parse(JSON.stringify({
     seed: S.seed, seeds: S.seeds, seedTail: S.seedTail, kind: S.kind, advSize: S.advSize,
-    mix: S.mix, stop: S.stop || null,
+    mix: S.mix, stop: S.stop || null, outside: S.outside || [],
     ban: S.ban, banLabel: S.banLabel, banArtists: S.banArtists,
     likedArtists: S.likedArtists, dislikedArtists: S.dislikedArtists,
     liked: S.liked, disliked: S.disliked,
@@ -1636,6 +1847,7 @@ async function mixFrom(seedI, opts) {
     S.seed = seedI;
     S.liked = []; S.disliked = [];
     S.stop = j.stop || null;                 // why it stopped where it did (one sentence)
+    noteFilter(j);                           // which seed songs the mix filter did not pass
     S.trace = j.trace || null;               // and the engine's own account of the walk (trace.js)
     S.revealNext = !(opts && opts.keepFilters);   // a fresh mix gets the reveal; a re-mix updates the card in place
     S._mixSorted = false;                           // and starts in play order
@@ -1711,6 +1923,7 @@ async function blendFrom(seedIds, sourceLabel) {
     S.seeds = seedIds.slice(); S.seedTail = []; S.kind = 'blend';
     S.liked = []; S.disliked = [];
     S.stop = j.stop || null;
+    noteFilter(j);
     S.trace = j.trace || null;
     S.revealNext = true;                 // a fresh list: the reveal plays (trace.js)
     S._mixSorted = false;
@@ -1768,6 +1981,7 @@ async function adventureFrom(seedIds) {
     S.advSize = +p.get('size');
     S.liked = []; S.disliked = [];
     S.stop = j.stop || null;
+    noteFilter(j);
     S.trace = j.trace || null;
     S.revealNext = true;                 // a fresh list: the reveal plays (trace.js)
     S._mixSorted = false;
@@ -1854,6 +2068,10 @@ async function showMix(opts = {}) {
     stopEl.textContent = (S.stop && S.stop.sentence)
       ? S.stop.sentence + (extra > 0 && S.stop.reason !== 'quota' ? ` Plus the ${extra === 1 ? 'seed' : extra + ' seeds'}, ${S.mix.length} on screen.` : '')
       : '';
+    const out = (S.outside || []).filter(i => S.mix.includes(i)).length;
+    if (out) stopEl.textContent += (stopEl.textContent ? ' ' : '') + (out === 1
+      ? 'The starting song is outside the filter: it heads the list and is left out of what you save or send.'
+      : `${out} starting songs are outside the filter: they stay in the list and are left out of what you save or send.`);
     stopEl.hidden = !stopEl.textContent;
   }
   stopEl.classList.toggle('short', !!(S.stop && ['fit', 'floor', 'none_fit', 'empty', 'exhausted'].includes(S.stop.reason)));
@@ -1913,6 +2131,7 @@ async function restoreLastMix(saved) {
     // a Blend or Adventure that lost a seed song since cannot be steered as one any more
     if ((S.kind === 'blend' && S.seeds.length < 2) || (S.kind === 'adventure' && !S.seedTail.length)) S.kind = 'mix';
     S.mix = survived;
+    S.outside = (Array.isArray(saved.outside) ? saved.outside : []).filter(i => byI.has(i));
     // the trace is a record of the run that made this list; if a song dropped out
     // since, the record is of the list as it was, so it is kept only when all survived
     S.trace = (survived.length === saved.mix.length && saved.trace) ? saved.trace : null;
@@ -2457,7 +2676,7 @@ function updateSelStatus() {
   $('exportCount').textContent = `${currentExportIds().length} tracks`;
 }
 function currentExportIds() {
-  if (S.view === 'mix' && S.mix.length) return S.mix;
+  if (S.view === 'mix' && S.mix.length) return keepIds(S.mix, S.outside);
   if (S.sel.size) return S.rows.filter(r => S.sel.has(r.i)).map(r => r.i);
   // A smart/auto-playlist can match more than the 500 rows the table renders; export the
   // FULL id list (S._slIds) so saving a >500-track auto-playlist isn't silently truncated.
@@ -3120,6 +3339,7 @@ async function refine(focusI, msg) {
     });
     const ids = (j.tracks || []).map(x => x.i);
     S.stop = j.stop || null;
+    noteFilter(j);
     S.trace = j.trace || null;
     noteStop(j.stop);
     // Compose: seed, then the liked ANCHORS pinned in the order they were liked, then
@@ -3551,7 +3771,7 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !$('treePlex').hidden) loadPlexLists();
   });
-  $('lUsb').onclick = () => sendToFolder(listIds());
+  $('lUsb').onclick = () => sendToFolder(sendIds());
   $('lExport').onclick = () => {
     $('optionsPanel').hidden = true;
     $('exportPanel').classList.remove('up');

@@ -324,6 +324,9 @@ class LibraryIndex:
         self.channels = [None] * self.n
         self.brmode = [""] * self.n
         self.codec = [""] * self.n
+        # the track number each file's tag says, kept in the library file by audioinfo.py:
+        # None until it has been read, 0 when the tag has none
+        self.tracktag = [None] * self.n
 
         self._trackno = {}
         self._trackno_lock = threading.Lock()
@@ -417,21 +420,31 @@ class LibraryIndex:
         """
         if i in self._trackno:
             return self._trackno[i]
-        n = 0
-        try:
-            import mutagen
-            f = mutagen.File(self.paths[i], easy=True)
-            if f is not None:
-                m = re.match(r"\s*(\d+)", str((f.get("tracknumber") or [""])[0]))
-                if m:
-                    n = int(m.group(1))
-        except Exception:
-            n = 0
+        # The number the library file keeps (audioinfo.py, since 2026-12-19) costs nothing;
+        # the song file is opened only while that has not been read yet.
+        kept = self.tracktag[i] if i < len(self.tracktag) else None
+        n = self.tag_trackno(self.paths[i]) if kept is None else kept
         if not n:
             n = self.fno[i]
         with self._trackno_lock:
             self._trackno[i] = n
         return n
+
+    @staticmethod
+    def tag_trackno(path):
+        """The track number a song file's own tag says, or 0 when it says none or cannot be
+        read. The one reader of that tag: a row uses it, and so does the background pass
+        that keeps the number in the library file, so the two can never disagree."""
+        try:
+            import mutagen
+            f = mutagen.File(path, easy=True)
+            if f is not None:
+                m = re.match(r"\s*(\d+)", str((f.get("tracknumber") or [""])[0]))
+                if m:
+                    return int(m.group(1))
+        except Exception:
+            pass
+        return 0
 
     # -- filtering ------------------------------------------------------------
     def select(self, genres=(), artists=(), albums=(), q=""):
@@ -513,6 +526,8 @@ class LibraryIndex:
             self.year[i] = int(fields["year"])
         self.f_all[i] = f"{self.f_artist[i]} {self.f_album[i]} {self.f_title[i]}"
         self._trackno.pop(i, None)
+        if i < len(self.tracktag):
+            self.tracktag[i] = None      # the tags changed: read the file again, not the kept number
 
     def row(self, i, with_trackno=None):
         # The Track column is off in the window unless someone turns it on (since
