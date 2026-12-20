@@ -46,6 +46,22 @@ def _fake_frozen_exe(path: Path, pyvers: int) -> Path:
     return path
 
 
+def test_attunes_own_desktop_modules_are_not_taken_for_somebody_elses():
+    """Every module the desktop program imports from its own folder is on the tool's list
+    of Attune's own names. desktop/onecopy.py was added on 2026-12-19 and was not: the
+    0.2.4 notices came out listing `onecopy` as a name nobody claims, and the tool
+    returned 1."""
+    import re
+    tool = _load_tool()
+    desktop = os.path.join(REPO, "desktop")
+    with open(os.path.join(desktop, "app_desktop.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    own = {m for m in re.findall(r"^import (\w+)", src, flags=re.M)
+           if os.path.isfile(os.path.join(desktop, m + ".py"))}
+    assert "onecopy" in own
+    assert own <= tool._OWN_NAMES, sorted(own - tool._OWN_NAMES)
+
+
 def test_frozen_version_is_read_from_the_cookie(tmp_path):
     tool = _load_tool()
     exe = _fake_frozen_exe(tmp_path / "Attune.exe", 312)

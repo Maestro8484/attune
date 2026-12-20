@@ -693,7 +693,7 @@ PROGRAMS = (
 
 # Names that are not third-party distributions: PyInstaller's own runtime shims and Attune's
 # own modules. The standard library is filtered separately, by name.
-_OWN_NAMES = {"attune", "app_desktop", "worker_entry"}
+_OWN_NAMES = {"attune", "app_desktop", "worker_entry", "onecopy"}
 _PYI_SHIMS = ("pyimod", "pyiboot", "pyi_rth")
 
 _BINARY_SUFFIXES = {".dll", ".pyd", ".exe", ".so"}
