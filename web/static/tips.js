@@ -56,7 +56,7 @@
     ['#btnRecipeSetDefault', 'Make the chosen recipe the one Genius and every new mix start from.'],
     ['#btnRecipeDelete', 'Delete the chosen recipe. The dials stay as they are.'],
     // Export panel
-    ['#exportPanel .poptitle, #exportCount', 'In a mix, everything here acts on the whole mix. In a playlist or the library, it acts on the selected songs if you have selected some, otherwise on the whole list.'],
+    ['#exportPanel .poptitle, #exportCount', 'Everything here acts on the selected songs if you have selected some, otherwise on the whole list. The count shows how many that is.'],
     ['#plName, #exportPanel .row:nth-of-type(1) .k', 'The name of the playlist file, or of the folder on the USB stick. Leave blank for the name pattern in Preferences.'],
     ['#flavor, #exportPanel .row:nth-of-type(2) .k', 'How song locations are written in the file: for this PC, for other players on your network, or for Plex.'],
     ['#btnSaveDir', 'Write the playlist file into your playlist folder. It then shows under Playlists on the left.'],

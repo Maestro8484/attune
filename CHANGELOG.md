@@ -8,6 +8,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed (2026-12-21, Preferences say where everything is kept)
 
 - **Preferences now writes out the real folder of everything Attune keeps, from your playlists to the settings file and the safety copies, each with an Open folder button, on a new Where things are kept page and under the setting it belongs to.**
+- **In a mix, the export box now takes the songs you selected, as it already did in a playlist; with nothing selected it takes the whole mix, and a new mix starts with nothing selected.**
+- **The Preferences button stays on screen in a window 1024 wide; the top bar drops the Undo and Redo words and shortens its two labels to make room.**
 
 ### Fixed (2026-12-20, getting a mix into Plex for the first time)
 

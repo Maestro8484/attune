@@ -1421,7 +1421,7 @@ function setFacetsOpen(open) {
 
 /* Every row of the list, in screen order -- never just the selected ones, because the
    bar's buttons mean "this list". (The export panel keeps its own rule, currentExportIds,
-   where a selection narrows what is sent.) */
+   where a selection narrows what is sent, in a mix as in a playlist.) */
 function listIds() {
   if (S.view === 'mix' && S.mix.length) return S.mix.slice();
   if (S.view === 'smartlist' && S._slIds && S._slIds.length) return S._slIds.slice();
@@ -1998,6 +1998,10 @@ async function mixFrom(seedI, opts) {
     S.trace = j.trace || null;               // and the engine's own account of the walk (trace.js)
     S.revealNext = !(opts && opts.keepFilters);   // a fresh mix gets the reveal; a re-mix updates the card in place
     S._mixSorted = false;                           // and starts in play order
+    // A fresh mix starts with nothing selected. The seed picked in the library would
+    // otherwise stay selected, and the export panel, which takes the selected songs,
+    // would offer that one song instead of the mix (2026-12-21).
+    if (!(opts && opts.keepFilters)) S.sel.clear();
     noteStop(j.stop);
     if (byMinutes) {
       const rows = await jget('/api/lib/rows?' + [seedI, ...ids].map(i => `i=${i}`).join('&'));
@@ -2074,6 +2078,7 @@ async function blendFrom(seedIds, sourceLabel) {
     S.trace = j.trace || null;
     S.revealNext = true;                 // a fresh list: the reveal plays (trace.js)
     S._mixSorted = false;
+    S.sel.clear();                       // starts with nothing selected, as mixFrom says why
     const ids = (j.tracks || []).map(x => x.i).filter(i => !seedIds.includes(i));
     S.mix = ids.length ? pinSeeds(ids) : [];
     $('mixN').textContent = S.mix.length;
@@ -2132,6 +2137,7 @@ async function adventureFrom(seedIds) {
     S.trace = j.trace || null;
     S.revealNext = true;                 // a fresh list: the reveal plays (trace.js)
     S._mixSorted = false;
+    S.sel.clear();                       // starts with nothing selected, as mixFrom says why
     S.mix = pinSeeds((j.tracks || []).map(x => x.i));
     $('mixN').textContent = S.mix.length;
     toast(`Adventure: ${j.a.label} → ${j.b.label}`);
@@ -2822,8 +2828,16 @@ function updateSelStatus() {
   }
   $('exportCount').textContent = `${currentExportIds().length} tracks`;
 }
+/* What the export panel acts on, the same rule in every list: the selected songs when
+   some are selected, otherwise the whole list. A mix used to take the whole mix even
+   with songs selected, unlike a playlist (found 2026-12-21; Joe: "Build 1 and 2"). In a
+   mix the starting songs the filter did not pass stay out either way, so selecting all
+   with Ctrl+A sends what the unselected list would. */
 function currentExportIds() {
-  if (S.view === 'mix' && S.mix.length) return keepIds(S.mix, S.outside);
+  if (S.view === 'mix' && S.mix.length) {
+    const sel = selectedIds();
+    return keepIds(sel.length ? sel : S.mix, S.outside);
+  }
   if (S.sel.size) return S.rows.filter(r => S.sel.has(r.i)).map(r => r.i);
   // A smart/auto-playlist can match more than the 500 rows the table renders; export the
   // FULL id list (S._slIds) so saving a >500-track auto-playlist isn't silently truncated.

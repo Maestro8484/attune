@@ -157,7 +157,16 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
    shrinks down to a 96px floor before anything can be pushed off the right edge.
    Measured at 1024x700 the row overflowed by 188px and pushed the search plus all
    three icon buttons (rail / mini / preferences) off-screen and unclickable. */
-#toolbar > *:not(.search) { flex-shrink:0; }
+#toolbar > *:not(.search):not(#fromPill):not(#filterPill) { flex-shrink:0; }
+/* The two pills give way too, after the search box, cut short with "..."; their hover
+   text says them whole. At 1024 wide the row was still 150px too long and Preferences
+   sat past the right edge (2026-12-21), so the pills and the words below make room.
+   The search box's far larger shrink factor makes it give first, down to its floor. */
+#fromPill, #filterPill { flex:0 1 auto; min-width:44px; overflow:hidden; text-overflow:ellipsis; }
+#toolbar > .search { flex-shrink:1000; }
+#filterPill { display:inline-flex; align-items:center; }
+#filterPillText { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+#filterPill b { flex:none; }
 .search { display:flex; align-items:center; gap:6px; background:var(--panel);
   border:1px solid var(--line); border-radius:7px; padding:0 8px;
   flex:0 1 auto; min-width:96px; }
@@ -169,7 +178,9 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
   #toolbar { gap:5px; padding:8px 8px; }
   #toolbar button { padding:6px 8px; }
   #toolbar button.iconbtn { padding:6px 7px; }
-  #recipeSel { max-width:132px; }
+  #recipeSel { max-width:116px; }
+  /* words that have a glyph or hover text to stand in for them */
+  .brand .sub, #toolbar .tlbl { display:none; }
 }
 .search input:focus, .field input:focus { outline:none; }
 .search:focus-within { border-color:var(--accent); }

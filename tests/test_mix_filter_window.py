@@ -118,7 +118,9 @@ def test_every_mix_request_and_every_save_goes_through_the_filter():
     for fn in ("async function sendPlexNow(", "async function sendUsbNow(", "async function saveNew(", "function paintSendBar("):
         body = src[src.index(fn):src.index(fn) + 900]
         assert "sendIds()" in body and "listIds()" not in body, fn
-    assert "return keepIds(S.mix, S.outside);" in src[src.index("function currentExportIds("):][:200]
+    # the export panel: the selection or the whole mix, through the filter either way
+    # (tests/test_export_takes_the_selection.py runs it)
+    assert "return keepIds(sel.length ? sel : S.mix, S.outside);" in src[src.index("function currentExportIds("):][:200]
     # the fields the script reads exist in the page
     with open(STUDIO_HTML, encoding="utf-8") as f:
         html = f.read()
