@@ -26,6 +26,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -1173,6 +1175,61 @@ def register(app, ctx):
         rel = os.path.relpath(dest, os.path.realpath(playlist_dir)).replace(os.sep, "/")
         return jsonify(ok=True, path=dest, name=os.path.basename(dest), rel=rel,
                        count=len(tracks), fallback=report, kept=kept)
+
+    @bp.post("/api/open-location")
+    @locked
+    def open_location():
+        """Open Explorer on something in the side column: a saved playlist (the file
+        selected), the playlist folder or one folder inside it, or a folder of the
+        library. Asked for 2026-12-21 ("open location" on a right-click).
+
+        The caller never hands over a place of its own to open. A playlist is named the
+        way GET /api/playlist names it and must be a file that route could have shown; a
+        library folder must be one a song of this library sits in or under. This PC only:
+        the route is not in lanaccess.HOME, and the window it opens is on this machine."""
+        if sys.platform != "win32":
+            return jsonify(ok=False, error="opening a folder is Windows-only"), 501
+        body = request.get_json(silent=True) or {}
+        kind = str(body.get("kind") or "")
+        name = str(body.get("name") or "")
+        if kind in ("playlist", "playlists"):
+            if not playlist_dir or not os.path.isdir(playlist_dir):
+                return jsonify(ok=False, error="no playlist folder configured"), 400
+            try:
+                root = os.path.realpath(playlist_dir)
+                full = os.path.realpath(os.path.join(root, name.replace("/", os.sep)))
+                if os.path.commonpath([root, full]) != root:
+                    raise ValueError("outside")
+            except ValueError:
+                return jsonify(ok=False, error="not in the playlist folder"), 400
+            if kind == "playlist":
+                if not os.path.isfile(full) or not full.lower().endswith(_M3U_EXT):
+                    return jsonify(ok=False, error="not a playlist in the configured folder"), 404
+                subprocess.Popen(["explorer", "/select,", full])
+                return jsonify(ok=True, path=full)
+            if not os.path.isdir(full):
+                return jsonify(ok=False, error="no such folder in the playlist folder"), 404
+            subprocess.Popen(["explorer", full])
+            return jsonify(ok=True, path=full)
+        if kind == "folder":
+            bs = "\\"
+            base = name.replace("/", bs).rstrip(bs).lower()
+            if not base:
+                return jsonify(ok=False, error="bad request"), 400
+            known = False
+            for p in lib.paths:
+                pl = p.replace("/", bs).lower()
+                if pl.startswith(base + bs):
+                    known = True
+                    break
+            if not known:
+                return jsonify(ok=False, error="not a folder of this library"), 404
+            target = os.path.normpath(name.replace("/", bs).rstrip(bs) + bs)
+            if not os.path.isdir(target):
+                return jsonify(ok=False, error="that folder is not on disk right now"), 404
+            subprocess.Popen(["explorer", target])
+            return jsonify(ok=True, path=target)
+        return jsonify(ok=False, error="bad request"), 400
 
     @bp.get("/studio")
     def studio():

@@ -136,13 +136,18 @@ const Smart = (() => {
       setTimeout(() => { $('slWrap').hidden = true; }, 500);
     } catch (e) { $('slMsg').className = 'msg err'; $('slMsg').textContent = e.message; }
   }
+  /* Delete one auto-playlist. The editor's Delete button and the side column's right-click
+     menu both come through here. */
+  async function remove(id) {
+    await jpost('/api/smartlist/delete', { id });
+    await loadList();
+    if (S.view === 'smartlist' && S._slId === id) loadLibrary(true);
+  }
   async function del() {
     if (!editId) return;
     try {
-      await jpost('/api/smartlist/delete', { id: editId });
+      await remove(editId);
       $('slWrap').hidden = true;
-      await loadList();
-      if (S.view === 'smartlist' && S._slId === editId) loadLibrary(true);
     } catch (e) { $('slMsg').className = 'msg err'; $('slMsg').textContent = e.message; }
   }
 
@@ -206,5 +211,5 @@ const Smart = (() => {
     loadList();
   }
 
-  return { init, open, playAll, loadList, openEditor };
+  return { init, open, playAll, loadList, openEditor, remove };
 })();
