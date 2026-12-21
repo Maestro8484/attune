@@ -59,7 +59,7 @@
     ['#exportPanel .poptitle, #exportCount', 'Everything here acts on the selected songs if you have selected some, otherwise on the whole list. The count shows how many that is.'],
     ['#plName, #exportPanel .row:nth-of-type(1) .k', 'The name of the playlist file, or of the folder on the USB stick. Leave blank for the name pattern in Preferences.'],
     ['#flavor, #exportPanel .row:nth-of-type(2) .k', 'How song locations are written in the file: for this PC, for other players on your network, or for Plex.'],
-    ['#btnSaveDir', 'Write the playlist file into your playlist folder. It then shows under Playlists on the left.'],
+    ['#btnSaveDir', 'Write the playlist file into your playlist folder and open it. It shows under Playlists on the left.'],
     ['#btnDownload', 'Save the playlist as an .m3u8 file into your Downloads folder, to open in another player.'],
     ['#btnPlex', 'Make this list a playlist on your Plex server. Set Plex up in Preferences first.'],
     // SEND TO bar at the foot of the list (the buttons carry their own titles)

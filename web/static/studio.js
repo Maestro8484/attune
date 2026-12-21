@@ -3011,7 +3011,12 @@ async function exportSaveDir() {
     const note = fallbackNote(j.fallback);
     $('exportMsg').className = note ? 'msg warn' : 'msg ok';
     $('exportMsg').textContent = `Wrote ${j.count} tracks → ${j.name}` + (note ? `. ${note}` : '');
-    loadPlaylists();
+    await loadPlaylists();
+    // Open what was just saved, as Save as new does (saveNew), so both save buttons end
+    // in the same place: the list on screen IS that playlist from now on. Before
+    // 2026-12-21 this one left you in the mix (Codex pass; Joe: "proceed go go").
+    S.plDirty = false;
+    await showPlaylist(j.rel || j.name);
   } catch (e) { $('exportMsg').className = 'msg err'; $('exportMsg').textContent = e.message; }
 }
 
