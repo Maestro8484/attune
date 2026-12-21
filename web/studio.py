@@ -1176,6 +1176,78 @@ def register(app, ctx):
         return jsonify(ok=True, path=dest, name=os.path.basename(dest), rel=rel,
                        count=len(tracks), fallback=report, kept=kept)
 
+    def _own_playlist(name):
+        """The full path of a saved playlist named the way GET /api/playlist names it, or
+        ValueError. Only a playlist file inside the configured folder answers."""
+        if not playlist_dir or not os.path.isdir(playlist_dir):
+            raise ValueError("no playlist folder configured")
+        root = os.path.realpath(playlist_dir)
+        full = os.path.realpath(os.path.join(root, str(name or "").replace("/", os.sep)))
+        if (os.path.commonpath([root, full]) != root or not os.path.isfile(full)
+                or not full.lower().endswith(_M3U_EXT)):
+            raise ValueError("not a playlist in the configured folder")
+        return root, full
+
+    @bp.post("/api/playlist/rename")
+    @locked
+    def playlist_rename():
+        """Give a saved playlist file a new name, in the same folder. Asked for 2026-12-21
+        (Joe: "build rename and delete"). The new name is a file name only: it is cleaned
+        the way a new playlist's name is, and a file already called that is never written
+        over. This PC only (not in lanaccess.HOME)."""
+        body = request.get_json(silent=True) or {}
+        try:
+            root, full = _own_playlist(body.get("name"))
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
+        to = os.path.basename(str(body.get("to") or "").strip())
+        to = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", to).strip(" .")
+        if not to:
+            return jsonify(ok=False, error="type a new name"), 400
+        if not to.lower().endswith(_M3U_EXT):
+            to += os.path.splitext(full)[1]
+        dest = os.path.realpath(os.path.join(os.path.dirname(full), to))
+        if os.path.commonpath([root, dest]) != root or os.path.dirname(dest) != os.path.dirname(full):
+            return jsonify(ok=False, error="refusing to move the playlist out of its folder"), 400
+        if os.path.exists(dest) and os.path.normcase(dest) != os.path.normcase(full):
+            return jsonify(ok=False, exists=True,
+                           error=f'A playlist called "{to}" already exists. Pick another name.'), 409
+        try:
+            os.rename(full, dest)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not rename: {e}"), 500
+        rel = os.path.relpath(dest, root).replace(os.sep, "/")
+        ledger("playlist_rename", src=full, dest=dest)
+        return jsonify(ok=True, rel=rel, name=os.path.basename(dest))
+
+    @bp.post("/api/playlist/delete")
+    @locked
+    def playlist_delete():
+        """Delete a saved playlist file. A copy goes into playlist-backups beside Attune's
+        settings first, the same folder an overwrite keeps its copy in; no copy, no
+        delete. Asked for 2026-12-21. This PC only (not in lanaccess.HOME)."""
+        body = request.get_json(silent=True) or {}
+        try:
+            root, full = _own_playlist(body.get("name"))
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
+        rel = os.path.relpath(full, root)
+        try:
+            d = os.path.join(ctx["cfgmod"].config_dir(), "playlist-backups")
+            os.makedirs(d, exist_ok=True)
+            stem, ext = os.path.splitext(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", rel))
+            copy = os.path.join(d, f"{stem} deleted {time.strftime('%Y-%m-%d %H%M%S')}{ext}")
+            shutil.copyfile(full, copy)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not keep a copy of the playlist "
+                                           f"first, so nothing was deleted: {e}"), 500
+        try:
+            os.remove(full)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not delete: {e}", kept=copy), 500
+        ledger("playlist_delete", src=full, kept=copy)
+        return jsonify(ok=True, kept=copy)
+
     @bp.post("/api/open-location")
     @locked
     def open_location():

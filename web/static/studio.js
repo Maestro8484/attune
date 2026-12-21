@@ -4513,7 +4513,27 @@ function sideMenuFor(li) {
           loadPlexLists();
         } },
       '-',
+      { label: 'Rename…', pc: true, fn: async () => {
+          const to = (prompt('New name for this playlist:', shown) || '').trim();
+          if (!to || to === shown) return;
+          const j = await jpost('/api/playlist/rename', { name, to });
+          if (S.view === 'playlist' && !S.plex && S.playlist === name) {
+            S.playlist = j.rel; $('viewLabel').textContent = j.rel;
+          }
+          await loadPlaylists();
+          if (S.view === 'playlist' && !S.plex && S.playlist === j.rel) showPlaylist(j.rel);
+          toast(`Renamed to "${j.name}"`);
+        } },
       { label: 'Open location', pc: true, fn: () => sideOpenLocation('playlist', name) },
+      '-',
+      { label: 'Delete…', pc: true, fn: async () => {
+          if (!confirm(`Delete the playlist "${shown}"?\n\nThe file goes from the playlist folder. `
+            + 'The songs stay in your library, and a copy of the file is kept in playlist-backups, beside Attune\'s settings.')) return;
+          const j = await jpost('/api/playlist/delete', { name });
+          await loadPlaylists();
+          if (S.view === 'playlist' && !S.plex && S.playlist === name) loadLibrary(true);
+          toast(`Deleted "${shown}". A copy is kept in ${j.kept}`);
+        } },
     ];
   }
 
