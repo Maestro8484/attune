@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-21, a library you scanned is never thrown away by an update)
+
+- **Every new version is checked against the libraries the old ones made.** A small sample library written by each published version, 0.1.0 to 0.2.5, is opened by the new code on every change; it has to keep every song, sound reading, fingerprint, star and play count, keep its kind of fingerprint, and still make a mix, or the change is stopped. No update may ask you to delete your library or scan it again.
+
 ### Fixed (2026-12-20, getting a mix into Plex for the first time)
 
 - **A Plex server on Windows finds your songs.** Attune finds each song on Plex by where its file is, and it always wrote that path with forward slashes, while a Plex server on Windows keeps its paths with backslashes. Not one song matched, so every mix sent to Plex came back with nothing found and every song in an On Plex playlist showed greyed. Paths are now compared whatever their slashes, and whatever their capital letters, so one letter of difference between the two spellings of a folder no longer loses a song. On the reference library (Plex on a NAS) 2,000 songs picked at random matched 1,998 where they matched 1,997 before, and the On Plex playlists show exactly the same songs as before.

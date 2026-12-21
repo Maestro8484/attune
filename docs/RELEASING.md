@@ -18,6 +18,14 @@ Edit `VERSION` at the repository root. One line, no leading "v", nothing else:
 
     0.2.0
 
+Raising `VERSION` makes `tests/test_library_capsules.py` ask for a time capsule of the version
+before it: a small library written by that version's own code, which every later version must
+still open, keep whole and mix from (the rule that a published version's scans and
+fingerprints are never broken). Make it from that version's tag, then commit the new file in
+`tests/fixtures/capsules/`:
+
+    python tools/make_library_capsules.py
+
 That file is the only place the version is written in *code*. `pyproject.toml`, the installer
 script and both release scripts all read it. Never type a version number into any of them.
 
