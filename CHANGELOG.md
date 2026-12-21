@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed (2026-12-21, Preferences say where everything is kept)
+
+- **Preferences now writes out the real folder of everything Attune keeps, from your playlists to the settings file and the safety copies, each with an Open folder button, on a new Where things are kept page and under the setting it belongs to.**
+
 ### Fixed (2026-12-20, getting a mix into Plex for the first time)
 
 - **A Plex server on Windows finds your songs.** Attune finds each song on Plex by where its file is, and it always wrote that path with forward slashes, while a Plex server on Windows keeps its paths with backslashes. Not one song matched, so every mix sent to Plex came back with nothing found and every song in an On Plex playlist showed greyed. Paths are now compared whatever their slashes, and whatever their capital letters, so one letter of difference between the two spellings of a folder no longer loses a song. On the reference library (Plex on a NAS) 2,000 songs picked at random matched 1,998 where they matched 1,997 before, and the On Plex playlists show exactly the same songs as before.

@@ -3119,6 +3119,19 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     applog.register(app, {"config_dir": cfgmod.config_dir})
     # ==================================================================================
 
+    # ---- where things are kept (places.py, TODO.md row 90): the list Preferences writes
+    # out, and the one route that opens a folder from it. This PC only.
+    import sys
+    pl_spec = importlib.util.spec_from_file_location(
+        "attune_places", os.path.join(HERE, "places.py"))
+    places_mod = importlib.util.module_from_spec(pl_spec)
+    pl_spec.loader.exec_module(places_mod)
+    places_mod.register(app, {
+        "config_dir": cfgmod.config_dir, "settings": cfgmod.load,
+        "db_path": db_path, "playlist_dir": playlist_dir or "",
+        "program_dir": (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
+                        else os.path.dirname(HERE))})
+
     # The first mix's one-time work, started now that everything above has loaded, so the
     # first mix does not wait for it (web/libreload.py start_warm, 2026-12-19).
     libreload.start_warm(eng)

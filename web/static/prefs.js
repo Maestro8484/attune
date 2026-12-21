@@ -106,10 +106,125 @@ const Prefs = (() => {
     try { paintLan(await jget('/api/lan/state')); } catch { /* the page shows the last answer */ }
   }
 
+  /* ------------------------------------------------ Where things are kept (TODO.md row 90)
+     Joe 2026-12-21: "the locations of different playlists and where things are stored ...
+     needs to be made clear". GET /api/places (web/places.py) lists every folder and file
+     Attune keeps something in, as the running program is using it. It is painted twice:
+     the whole list on its own page, and one line under the setting each belongs to
+     (.placeline[data-place]). Open asks the server by NAME; the page never sends a path. */
+  const PAGE_NAMES = { library: 'Library', playlists: 'Playlists and export', plex: 'Plex',
+    advanced: 'Advanced' };
+  const PLACE_GROUPS = [
+    ['Your music and your playlists', p => p.id === 'playlists' || p.id === 'plex-mirror'
+      || p.id.startsWith('music-')],
+    ['What Attune knows about your music', p => p.id === 'library'],
+    ['Settings, safety copies and logs', p => p.id === 'home'],
+    ['', p => ['settings', 'collections', 'playlist-copies', 'plex-copies', 'handed-out',
+      'logs'].includes(p.id)],
+    ['The program', p => p.id === 'program'],
+  ];
+  let places = [];
+  let placesCanOpen = false;
+
+  function goTab(tab) {
+    const b = document.querySelector(`#prefNav button[data-tab="${tab}"]`);
+    if (b) b.click();
+  }
+
+  /* One place as a line: its path, written out whole, and the button that opens it.
+     A place that is not there says why in place of the button. */
+  function placeLine(p, lead, bare) {
+    const path = p.path
+      ? `<span class="placepath" title="${esc(p.path)}">${esc(p.path)}</span>`
+      : '<span class="placepath none">No folder chosen</span>';
+    const btn = (p.exists && placesCanOpen)
+      ? `<button type="button" class="placeopen" data-open="${esc(p.id)}">${
+        p.kind === 'file' ? 'Show in folder' : 'Open folder'}</button>` : '';
+    return `<div class="placerow">${lead ? `<span class="placelead">${esc(lead)}</span>` : ''}${
+      path}${btn}</div>`
+      + (p.missing ? `<span class="hint${p.problem ? ' warn' : ''}">${esc(p.missing)}</span>` : '')
+      + (p.note && !bare ? `<span class="hint">${esc(p.note)}</span>` : '')
+      + '<span class="hint err placemsg" hidden></span>';
+  }
+
+  function paintPlaceLines() {
+    const byId = Object.fromEntries(places.map(p => [p.id, p]));
+    document.querySelectorAll('.placeline[data-place]').forEach(el => {
+      const p = byId[el.dataset.place];
+      el.hidden = !p;
+      el.innerHTML = p ? placeLine(p, el.dataset.lead || '') : '';
+    });
+    document.querySelectorAll('.placelines[data-places]').forEach(el => {
+      const mine = places.filter(p => p.id.startsWith(el.dataset.places));
+      el.hidden = !mine.length;
+      el.innerHTML = mine.map(p => `<div class="placeline">${placeLine(p, 'Saved')}</div>`).join('');
+    });
+  }
+
+  function paintPlacesPage() {
+    const box = $('placesList');
+    if (!box) return;
+    box.innerHTML = PLACE_GROUPS.map(([head, pick]) => {
+      const rows = places.filter(pick);
+      if (!rows.length) return '';
+      return (head ? `<div class="placehead">${esc(head)}</div>` : '') + rows.map(p => `
+        <div class="prefrow${head ? '' : ' sub'}"><span class="k">${esc(p.name)}</span>
+          <div class="v"><div class="placeline">${placeLine(p, '', true)}</div>
+            <span class="hint">${esc(p.what)}${p.page && PAGE_NAMES[p.page]
+              ? ` <button type="button" class="placego" data-goto="${esc(p.page)}">Change it under ${
+                esc(PAGE_NAMES[p.page])}</button>` : ''}</span>${
+            p.note ? `<span class="hint">${esc(p.note)}</span>` : ''}</div></div>`).join('');
+    }).join('');
+  }
+
+  async function paintPlaces() {
+    try {
+      const j = await jget('/api/places');
+      places = j.places || [];
+      placesCanOpen = !!j.can_open;
+    } catch (e) {
+      places = [];
+      if ($('placesList')) $('placesList').innerHTML = `<span class="hint err">${esc(e.message)}</span>`;
+      paintPlaceLines();
+      return;
+    }
+    paintPlaceLines();
+    paintPlacesPage();
+  }
+
+  async function openPlace(btn) {
+    const line = btn.closest('.placeline');
+    const msg = line && line.querySelector('.placemsg');
+    if (msg) msg.hidden = true;
+    btn.disabled = true;
+    try { await jpost('/api/places/open', { id: btn.dataset.open }); }
+    catch (e) {
+      if (msg) { msg.textContent = e.message; msg.hidden = false; }
+      paintPlaces();                       // it may have gone since the page was painted
+    }
+    setTimeout(() => { btn.disabled = false; }, 600);
+  }
+
+  /* What a Save still needs a restart for, in the page's own words. The playlist folder
+     is not on the server's restart list, yet the running program keeps the folder it
+     started with, so the folder in use is compared with the one just saved. */
+  const RESTART_NAMES = { db_path: 'the library file', engine: 'the engine',
+    musicip_url: 'the MusicIP address' };
+  const samePath = (a, b) => String(a || '').replace(/[\\/]+$/, '').toLowerCase()
+    === String(b || '').replace(/[\\/]+$/, '').toLowerCase();
+  function restartWords(keys) {
+    const out = (keys || []).map(k => RESTART_NAMES[k] || k);
+    const pl = places.find(p => p.id === 'playlists');
+    const want = (serverSettings && serverSettings.playlist_dir || '').trim();
+    if (pl && want && !samePath(want, pl.path)) out.push('the playlist folder');
+    return out;
+  }
+
   function open() {
     if (typeof REMOTE !== 'undefined' && REMOTE) return;   // Preferences stay at the PC
     $('prefsWrap').hidden = false;
     $('prefsMsg').textContent = '';
+    paintPlaces();
     paintFingerprints();
     plexTokenDirty = false;
     paintThemeGrid();
@@ -120,12 +235,8 @@ const Prefs = (() => {
       // report needs, and until 0.2.3 the window never said it.
       if ($('appVersion')) $('appVersion').textContent = j.version ? 'Attune ' + j.version : '';
       $('prefsPath').textContent = j.path;
-      $('prefsPath').title = j.path;   // the header clips it to one line; Advanced shows it whole
-      // Same value, shown a second time inside the Advanced section itself (contract
-      // §I) -- #prefsPath in the modal head stays the id prefs.js has always read/set
-      // (kept unchanged so nothing about the existing open/close wiring can break);
-      // this mirrors it rather than duplicating that id, which HTML does not allow.
-      if ($('prefsPathAdvanced')) $('prefsPathAdvanced').textContent = j.path;
+      $('prefsPath').title = j.path;   // the header clips it to one line; Advanced and
+                                       // Where things are kept show it whole (paintPlaces)
       $('prefDb').value = serverSettings.db_path || '';
       $('prefPlaylistDir').value = serverSettings.playlist_dir || '';
       $('prefEngine').value = serverSettings.engine || 'auto';
@@ -247,7 +358,11 @@ const Prefs = (() => {
     $('prefNamePreview').textContent =
       'Example file name: ' + sanitizeFileStem(expandNameTemplate(tpl)) + '.m3u8';
   }
-  const FLAVOR_ROOT = { local: 'prefLocalRoot', unc: 'prefUncRoot', plex: 'prefPlexRoot' };
+  // The This PC folder is not on this list: the network and Plex styles are both made
+  // FROM it (src/export.py PathMapper swaps it for theirs), so it is never greyed out.
+  // Until 2026-12-21 choosing Network share greyed it and said it was only used for
+  // This PC, which sent a person away from the one field the choice needed (Codex pass).
+  const FLAVOR_ROOT = { unc: 'prefUncRoot', plex: 'prefPlexRoot' };
   function updateFlavorEnabled() {
     const chosen = $('prefFlavor').value;
     for (const [flavor, inputId] of Object.entries(FLAVOR_ROOT)) {
@@ -433,7 +548,7 @@ const Prefs = (() => {
   async function loadRecipeOptions() {
     recipesLoaded = false;
     const sel = $('prefDefaultRecipe');
-    sel.innerHTML = '<option value="">- engine defaults -</option>';
+    sel.innerHTML = '<option value="">- none: the standard mix -</option>';
     try {
       const j = await jget('/api/recipe/list');
       const cur = (serverSettings && serverSettings.default_recipe) || '';
@@ -441,7 +556,7 @@ const Prefs = (() => {
         .map(r => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('');
       // A saved default whose recipe has since been renamed or deleted is no longer in
       // the list, and assigning it to a <select> silently does nothing — the control
-      // would then read "- engine defaults -" and Save would make that true. Carry it
+      // would then read "- none: the standard mix -" and Save would make that true. Carry it
       // as its own option instead, so what is stored is what is shown.
       if (cur && ![...sel.options].some(o => o.value === cur)) {
         sel.insertAdjacentHTML('beforeend',
@@ -487,7 +602,7 @@ const Prefs = (() => {
       <div class="fr"><input type="text" value="${esc(f)}" data-k="${k}">
         <button data-del="${k}" title="Remove">✕</button></div>`).join('')
       || `<span class="hint">${EMPTY_LINE[containerId]
-           || 'No folders yet — add your music folder(s).'}</span>`;
+           || 'No folders yet. Add the folder your music is in.'}</span>`;
   }
   function collectFolders(containerId = 'libFolders') {
     return [...$(containerId).querySelectorAll('input')]
@@ -569,9 +684,11 @@ const Prefs = (() => {
       $('prefPlexTokenStatus').textContent = serverSettings.plex_token_set
         ? 'A key is saved.' : 'No key saved yet.';
       refreshLan();                              // the door opened or closed with the save
+      await paintPlaces();                       // paths on the page follow the save
+      const later = restartWords(j.needs_restart);
       $('prefsMsg').className = 'msg ok';
-      $('prefsMsg').textContent = j.needs_restart && j.needs_restart.length
-        ? `Saved. Restart Attune for: ${j.needs_restart.join(', ')}`
+      $('prefsMsg').textContent = later.length
+        ? `Saved. Close Attune and start it again to use ${later.join(', ')}.`
         : 'Saved.';
     } catch (e) {
       $('prefsMsg').className = 'msg err'; $('prefsMsg').textContent = e.message;
@@ -630,7 +747,7 @@ const Prefs = (() => {
         : st.kind === 'fingerprints'
           ? 'You can stop this or close Attune at any time. The songs already done are kept, ' +
             'and Continue under Sound fingerprints carries on.'
-          : 'Safe to close the lid — the scan picks up where it left off next time, nothing is lost.';
+          : 'Safe to close the lid - the scan picks up where it left off next time, nothing is lost.';
       // The row above changes as the job goes (earlier library, then songs still waiting,
       // then nothing), so it is repainted with the log, a few polls apart.
       if (running && st.kind === 'fingerprints' && (++fpTick % 3 === 0)) paintFingerprints();
@@ -672,17 +789,17 @@ const Prefs = (() => {
         // press. (Found in review, 2026-09-20.)
         if (wizLive) wizStop('Attune could not finish reading your music. Open ' +
                              'Preferences, choose Library, and press Rescan library to ' +
-                             'try again — it picks up where this left off.', true);
+                             'try again - it picks up where this left off.', true);
       } else if (st.cancelled) {
         toast('Scan cancelled');
         // Cancelled is not wasted: whatever finished is already in the library.
         if (loadable && typeof offerReload === 'function') offerReload(loadable);
-        if (wizLive) wizStop('Stopped. Whatever finished is kept — press Rescan library ' +
+        if (wizLive) wizStop('Stopped. Whatever finished is kept - press Rescan library ' +
                              'in Preferences to carry on where this left off.');
       } else if (loadable) {
         toast(st.new_tracks
-          ? `Scan done — ${st.new_tracks.toLocaleString()} new track${st.new_tracks === 1 ? '' : 's'} found.`
-          : `Scan done — ${st.new_analyzed.toLocaleString()} track${st.new_analyzed === 1 ? '' : 's'} now analyzed.`);
+          ? `Scan done - ${st.new_tracks.toLocaleString()} new track${st.new_tracks === 1 ? '' : 's'} found.`
+          : `Scan done - ${st.new_analyzed.toLocaleString()} track${st.new_analyzed === 1 ? '' : 's'} now analyzed.`);
         // studio.js owns the reload banner/button (it needs S/loadLibrary) -- this
         // module only reports the count, same cross-file global-function pattern
         // studio.js's own toast() already uses from here.
@@ -696,8 +813,8 @@ const Prefs = (() => {
           startReload();
         }
       } else {
-        toast('Scan done — library is up to date.');
-        if (wizLive) wizStop('Nothing new to add — that folder holds no music Attune ' +
+        toast('Scan done - library is up to date.');
+        if (wizLive) wizStop('Nothing new to add - that folder holds no music Attune ' +
                              'can read. Close this, open Preferences and try another one.');
       }
     }
@@ -900,7 +1017,7 @@ const Prefs = (() => {
     const eta = scanEta(st);
     $('wizStageLine').textContent =
       (st.stage ? st.stage[0].toUpperCase() + st.stage.slice(1) : 'Working') +
-      (have ? ` — ${st.progress[0].toLocaleString()} of ${st.progress[1].toLocaleString()}` : '') +
+      (have ? ` - ${st.progress[0].toLocaleString()} of ${st.progress[1].toLocaleString()}` : '') +
       (eta ? `, about ${eta.text} left${eta.rough ? ' (rough)' : ''}` : '');
   }
 
@@ -1396,18 +1513,15 @@ const Prefs = (() => {
       const p = await pickFolder($('prefSyncFolder').value.trim());
       if (p) $('prefSyncFolder').value = p;
     };
-    // Advanced — the one existing read-only diagnostics route (web/applog.py), just
-    // shown rather than opened: there is no route that opens a folder in Explorer.
-    $('prefLogsOpen').onclick = async () => {
-      $('prefLogsInfo').textContent = 'Reading...';
-      try {
-        const j = await jget('/api/diag/logs');
-        const n = (j.files || []).length;
-        $('prefLogsInfo').textContent = n
-          ? `${n} log file${n === 1 ? '' : 's'} in ${j.dir}`
-          : `No log files yet, in ${j.dir}`;
-      } catch (e) { $('prefLogsInfo').textContent = e.message; }
-    };
+    // Where things are kept: one listener for every Open button and every "Change it
+    // under ..." link, wherever paintPlaces() put them.
+    $('prefsWrap').addEventListener('click', e => {
+      const o = e.target.closest('button[data-open]');
+      if (o) { openPlace(o); return; }
+      const g = e.target.closest('button[data-goto]');
+      if (g) goTab(g.dataset.goto);
+    });
+    $('prefPlacesGo').onclick = () => goTab('places');
     // first-run wizard folder controls (its own list; Skip/✕ close via generic [data-close])
     $('wizAddFolder').onclick = () => {
       const cur = readFolderInputs('wizFolders'); cur.push('');
