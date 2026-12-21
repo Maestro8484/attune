@@ -2584,6 +2584,9 @@ async function loadPlaylists() {
       + list.map(p => item(p, true)).join('');
   }
   $('plList').innerHTML = html;
+  if (S.view === 'playlist' && !S.plex) {              // keep the one on screen marked
+    $('plList').querySelectorAll('li').forEach(l => l.classList.toggle('on', l.dataset.name === S.playlist));
+  }
   $('exportDir').textContent = j.dir ? 'Folder: ' + j.dir : 'No playlist folder configured';
   $('btnSaveDir').disabled = !j.dir;
   $('lSaveNew').disabled = !j.dir;
@@ -4335,14 +4338,22 @@ let closeSideMenu = () => {};
 
 function sideIds() {
   const rowsIn = j => (j.rows || []).filter(r => r.i >= 0).map(r => r.i);
+  // the two that answer with the first 500 of a longer list say how long it is
+  const outOf = (ids, j) => Object.assign(ids, { total: j.total });
   return {
     playlist: async name => rowsIn(await jget('/api/playlist?name=' + encodeURIComponent(name))),
     smartlist: async id => (await jget('/api/smartlist/open?id=' + id)).ids || [],
     collection: async id => (await jget('/api/collection/open?id=' + encodeURIComponent(id))).ids || [],
     plex: async key => rowsIn(await jget('/api/plex/list?key=' + encodeURIComponent(key))),
-    folder: async path => rowsIn(await jget('/api/lib/folders?path=' + encodeURIComponent(path))),
-    smart: async view => rowsIn(await jget('/api/lib/tracks?' +
-      new URLSearchParams({ smart: view, tn: '0', offset: '0', limit: '500' }))),
+    folder: async path => {
+      const j = await jget('/api/lib/folders?deep=1&path=' + encodeURIComponent(path));
+      return outOf(j.ids, j);
+    },
+    smart: async view => {
+      const j = await jget('/api/lib/tracks?' +
+        new URLSearchParams({ smart: view, tn: '0', offset: '0', limit: '500' }));
+      return outOf(rowsIn(j), j);
+    },
   };
 }
 
@@ -4354,16 +4365,23 @@ function sidePlayItems(what, get) {
     if (!ids.length) { toast(`No songs of your library in ${what}`, true); return null; }
     return ids;
   };
+  const howMany = ids => ids.total > ids.length
+    ? `the first ${ids.length} of ${ids.total.toLocaleString()} songs`
+    : `${ids.length} song${ids.length === 1 ? '' : 's'}`;
   const queue = next => async () => {
     const ids = await got(); if (!ids) return;
     queueStep(`${next ? 'Play' : 'Queue'} ${what}${next ? ' next' : ''}`, () => {
       Player.queueAdd(ids, { next });
       if (S.view === 'nowplaying') showNowPlaying();
-      toast(`${next ? 'Playing next' : 'Queued'}: ${ids.length} song${ids.length === 1 ? '' : 's'} from ${what}`);
+      toast(`${next ? 'Playing next' : 'Queued'}: ${howMany(ids)} from ${what}`);
     });
   };
   return [
-    { label: 'Play', fn: async () => { const ids = await got(); if (ids) Player.playList(ids, 0); } },
+    { label: 'Play', fn: async () => {
+        const ids = await got(); if (!ids) return;
+        Player.playList(ids, 0);
+        if (ids.total > ids.length) toast(`Playing ${howMany(ids)} from ${what}`);
+      } },
     { label: 'Play next', fn: queue(true) },
     { label: 'Add to queue', fn: queue(false) },
   ];
@@ -4480,7 +4498,8 @@ function sideMenuFor(li) {
     const name = li.dataset.name;
     const shown = name.split('/').pop().replace(/\.m3u8?$/i, '');
     const onScreen = S.view === 'playlist' && !S.plex && S.playlist === name;
-    const screen = onScreen ? [] : sendIds();
+    // the Library view loads a page at a time, so what is on screen there is not a list
+    const screen = onScreen || S.view === 'library' ? [] : sendIds();
     return [
       { label: 'Open', bold: true, fn: () => showPlaylist(name) },
       ...sidePlayItems(`"${shown}"`, () => ids.playlist(name)),
@@ -4493,7 +4512,7 @@ function sideMenuFor(li) {
             + `${j.missing.length === 1 ? 'is' : 'are'} not in your library and will not be in the copy. Go on?`)) return;
           await sideSaveAsPlaylist(got, shown + ' (copy)');
         } },
-      { label: `Put the ${screen.length} song${screen.length === 1 ? '' : 's'} on screen into it…`, off: !screen.length,
+      { label: screen.length ? `Put the ${screen.length} song${screen.length === 1 ? '' : 's'} on screen into it…` : 'Put the list on screen into it…', off: !screen.length,
         tip: 'Replace what this playlist holds with the list on screen, in the order shown',
         fn: async () => {
           if (!confirm(`Replace what "${shown}" holds with the ${screen.length} songs on screen?\n\n`
@@ -4704,7 +4723,8 @@ function sideMenuFor(li) {
       '-',
       { label: 'Save as a new playlist…', off: none || !plDir,
         fn: async () => { await showMix(); if ($('saveNewBox').hidden) openSaveNew(); } },
-      { label: 'Send to Plex', off: none, fn: async () => { await showMix(); return sendPlexNow(); } },
+      { label: 'Send to Plex', off: none || !plexOn,
+        tip: plexOn ? '' : 'Plex is not set up: Preferences, Plex', fn: async () => { await showMix(); return sendPlexNow(); } },
       '-',
       { label: 'Show the magic', off: none, fn: showMagic },
     ];

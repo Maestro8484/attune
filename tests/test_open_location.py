@@ -131,3 +131,16 @@ def test_a_home_network_computer_is_refused(env):
     assert r.status_code == 403, (r.status_code, r.get_data(as_text=True))
     assert "Attune machine itself" in r.get_data(as_text=True)
     assert opened == []
+
+
+def test_playing_a_folder_takes_the_songs_of_its_subfolders(env):
+    """An artist's folder holds album folders and no song of its own. Play and Add to queue
+    on it ask with deep=1; the folder tree's own question still lists one level."""
+    client, _pl, lib, _opened = env
+    parent = str(lib.parent)
+    j = client.get("/api/lib/folders", query_string={"path": parent}).get_json()
+    assert j["rows"] == [] and [f["n"] for f in j["folders"]] == [12]
+    j = client.get("/api/lib/folders", query_string={"path": parent, "deep": 1}).get_json()
+    assert j["total"] == 12 and sorted(j["ids"]) == list(range(12))
+    j = client.get("/api/lib/folders", query_string={"path": str(lib)[:-3], "deep": 1}).get_json()
+    assert j["total"] == 0 and j["ids"] == []

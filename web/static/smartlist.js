@@ -157,7 +157,7 @@ const Smart = (() => {
       const j = await jget('/api/smartlist/list');
       S._smartlists = j.smartlists;
       $('slList').innerHTML = j.smartlists.map(s =>
-        `<li data-slid="${s.id}" title="${esc(s.name)}"><span class="ti">◈</span>${esc(s.name)}
+        `<li data-slid="${s.id}"${S.view === 'smartlist' && S._slId === s.id ? ' class="on"' : ''} title="${esc(s.name)}"><span class="ti">◈</span>${esc(s.name)}
            <span class="sledit" data-slid="${s.id}" title="Edit rules">✎</span></li>`).join('')
         || '<li class="empty-tree hint">No auto-playlists yet</li>';
     } catch (e) { /* leave as-is */ }

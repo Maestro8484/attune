@@ -951,7 +951,18 @@ def register(app, ctx):
         that live DIRECTLY in this folder. Lazy by design — never walks the whole 21k tree."""
         base = request.args.get("path", "")
         base_n = base.rstrip("\\/").lower()
-        children = {}          # child-folder-name -> [count, full_child_path]
+        if request.args.get("deep") and base_n:
+            # Play and Add to queue from a right-click on a folder: the songs of the whole
+            # folder, its subfolders included, album by album. An artist's folder usually
+            # holds no song of its own, only album folders.
+            under = []
+            for i, p in enumerate(lib.paths):
+                d = os.path.dirname(p).rstrip("\\/").lower()
+                if d == base_n or d.startswith((base_n + "\\", base_n + "/")):
+                    under.append((d, lib.fno[i], lib.f_title[i], i))
+            under.sort()
+            return jsonify(path=base, ids=[u[3] for u in under[:500]], total=len(under))
+        children = {}        # child-folder-name -> [count, full_child_path]
         here = []              # indices of tracks directly in `base`
         for i, p in enumerate(lib.paths):
             d = os.path.dirname(p)
