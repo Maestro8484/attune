@@ -504,6 +504,8 @@ def test_adventure_says_when_the_collection_ran_out(client):
     assert len(j["tracks"]) == 3                   # both ends and the one song left
     assert j["stop"]["reason"] == "exhausted"
     assert j["stop"]["sentence"].startswith("Only 1 stop of 8")
+    # the headline counts the same way: it once counted the ending song too ("99 stops of 98")
+    assert j["trace"]["verdict"]["headline"] == "1 stop of 8."
     client.post("/api/collection/delete", json={"id": cid})
 
 

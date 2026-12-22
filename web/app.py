@@ -1001,7 +1001,10 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
 
         headline, body = "", ""
         if stop.get("skipped_stops") is not None or kind == "adventure":
-            headline = f"{delivered_n} stop{plural(delivered_n, '', 's')} of {requested}."
+            # the songs between the two ends; delivered_n also holds the ending song, which
+            # read "99 stops of 98" on a full path
+            n_stops = stop.get("returned", delivered_n)
+            headline = f"{n_stops} stop{plural(n_stops, '', 's')} of {requested}."
             body = stop.get("sentence") or ""
         elif kind == "radio":
             reached = reach_depth or 0

@@ -22,6 +22,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Save to playlist folder now opens the playlist it saved, as Save as new already did, and the Genius button's hover text says Genius picks the song itself.**
 - **The Preferences button stays on screen in a window 1024 wide; the top bar drops the Undo and Redo words and shortens its two labels to make room.**
 
+### Fixed (2026-12-21, the count over an Adventure)
+
+- **The line over an Adventure counts the songs on the way and nothing else.** A full one of 100 songs read "99 stops of 98", because the song it ends on was counted as a stop too. It now reads "98 stops of 98".
+
 ### Fixed (2026-12-21, a playlist saved over another of the same name)
 
 - **Save to playlist folder keeps the playlist it writes over.** Saving under a name that was already taken replaced the old playlist with nothing kept. The old one now goes into playlist-backups first, and the window says where it is.
