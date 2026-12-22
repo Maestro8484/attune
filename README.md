@@ -47,7 +47,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 
 ## Get it
 
-1. Download **AttuneSetup-0.2.5.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
+1. Download **AttuneSetup-0.2.6.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
    It's a big download, about 450 MB, and it takes about 900 MB of disk once installed.
 2. Run it. It installs for you alone, in your own user folder, so Windows won't ask for an
    administrator password.
@@ -64,7 +64,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
 
 ```
-Get-FileHash .\AttuneSetup-0.2.5.exe -Algorithm SHA256
+Get-FileHash .\AttuneSetup-0.2.6.exe -Algorithm SHA256
 ```
 
 ### First run
@@ -202,8 +202,7 @@ and save playlists from the couch while your main PC does all the heavy lifting.
 my weak second laptop over our home Wi-Fi and it works, because the laptop only shows the page
 while the PC does the listening, the mixing and the library.
 
-It isn't in the 0.2.5 download yet. It comes with the next version, and it's off until you
-turn it on:
+It came in 0.2.6, and it's off until you turn it on:
 
 1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
    home network open Attune** and press **Save**. The same page shows the address, something
@@ -371,7 +370,7 @@ Details, with the file and the function behind each claim, in [docs/PRIVACY.md](
 
 ## Status and limits
 
-Attune is at version 0.2.5. It's the app its author uses every day on a library of over twenty thousand
+Attune is at version 0.2.6. It's the app its author uses every day on a library of over twenty thousand
 tracks. Expect rough edges.
 
 - **Coming from 0.1?** Install over the top. Your library, playlists and settings carry on,
