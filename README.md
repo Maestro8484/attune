@@ -2,6 +2,7 @@
 
 <p align="center">
   <b>Pick a song you love. Get a playlist that sounds like it.</b><br>
+  And find the songs in your own library you forgot you had.<br>
   A Windows app for the music files you already own. No account, no cloud, no subscription.
 </p>
 
