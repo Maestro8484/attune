@@ -200,7 +200,8 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 Attune can open in a web browser on any other computer in your house, so you can build, steer
 and save playlists from the couch while your main PC does all the heavy lifting. I use it on
 my weak second laptop over our home Wi-Fi and it works, because the laptop only shows the page
-while the PC does the listening, the mixing and the library.
+while the PC does the listening, the mixing and the library. I've also opened it in Chrome on
+my Android phone, with the desktop view switched on, and made a new playlist from there.
 
 It came in 0.2.6, and it's off until you turn it on:
 
