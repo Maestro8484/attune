@@ -691,6 +691,13 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
 .ctxmenu li.sep { height:1px; padding:0; margin:4px 6px; background:var(--line);
   cursor:default; pointer-events:none; }
 .ctxmenu kbd { color:var(--dim); font-size:11px; }
+/* The side column's menu (studio.js, initSideMenus): the item the arrow keys are on, and
+   the thing in the column the open menu belongs to. */
+.ctxmenu:focus { outline:none; }
+.ctxmenu li.kb { background:var(--sel); }
+#sideMenu li b { color:inherit; font-size:inherit; }
+#left li:focus { outline:none; }
+#left li.ctxOn { box-shadow:inset 0 0 0 1px var(--accent); border-radius:5px; }
 .ctxmenu li .stars { font-size:13px; }
 
 /* toast + why */

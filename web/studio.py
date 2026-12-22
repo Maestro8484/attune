@@ -26,6 +26,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -949,7 +951,18 @@ def register(app, ctx):
         that live DIRECTLY in this folder. Lazy by design — never walks the whole 21k tree."""
         base = request.args.get("path", "")
         base_n = base.rstrip("\\/").lower()
-        children = {}          # child-folder-name -> [count, full_child_path]
+        if request.args.get("deep") and base_n:
+            # Play and Add to queue from a right-click on a folder: the songs of the whole
+            # folder, its subfolders included, album by album. An artist's folder usually
+            # holds no song of its own, only album folders.
+            under = []
+            for i, p in enumerate(lib.paths):
+                d = os.path.dirname(p).rstrip("\\/").lower()
+                if d == base_n or d.startswith((base_n + "\\", base_n + "/")):
+                    under.append((d, lib.fno[i], lib.f_title[i], i))
+            under.sort()
+            return jsonify(path=base, ids=[u[3] for u in under[:500]], total=len(under))
+        children = {}        # child-folder-name -> [count, full_child_path]
         here = []              # indices of tracks directly in `base`
         for i, p in enumerate(lib.paths):
             d = os.path.dirname(p)
@@ -1173,6 +1186,133 @@ def register(app, ctx):
         rel = os.path.relpath(dest, os.path.realpath(playlist_dir)).replace(os.sep, "/")
         return jsonify(ok=True, path=dest, name=os.path.basename(dest), rel=rel,
                        count=len(tracks), fallback=report, kept=kept)
+
+    def _own_playlist(name):
+        """The full path of a saved playlist named the way GET /api/playlist names it, or
+        ValueError. Only a playlist file inside the configured folder answers."""
+        if not playlist_dir or not os.path.isdir(playlist_dir):
+            raise ValueError("no playlist folder configured")
+        root = os.path.realpath(playlist_dir)
+        full = os.path.realpath(os.path.join(root, str(name or "").replace("/", os.sep)))
+        if (os.path.commonpath([root, full]) != root or not os.path.isfile(full)
+                or not full.lower().endswith(_M3U_EXT)):
+            raise ValueError("not a playlist in the configured folder")
+        return root, full
+
+    @bp.post("/api/playlist/rename")
+    @locked
+    def playlist_rename():
+        """Give a saved playlist file a new name, in the same folder. Asked for 2026-12-21
+        (Joe: "build rename and delete"). The new name is a file name only: it is cleaned
+        the way a new playlist's name is, and a file already called that is never written
+        over. This PC only (not in lanaccess.HOME)."""
+        body = request.get_json(silent=True) or {}
+        try:
+            root, full = _own_playlist(body.get("name"))
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
+        to = os.path.basename(str(body.get("to") or "").strip())
+        to = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", to).strip(" .")
+        if not to:
+            return jsonify(ok=False, error="type a new name"), 400
+        if not to.lower().endswith(_M3U_EXT):
+            to += os.path.splitext(full)[1]
+        dest = os.path.realpath(os.path.join(os.path.dirname(full), to))
+        if os.path.commonpath([root, dest]) != root or os.path.dirname(dest) != os.path.dirname(full):
+            return jsonify(ok=False, error="refusing to move the playlist out of its folder"), 400
+        if os.path.exists(dest) and os.path.normcase(dest) != os.path.normcase(full):
+            return jsonify(ok=False, exists=True,
+                           error=f'A playlist called "{to}" already exists. Pick another name.'), 409
+        try:
+            os.rename(full, dest)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not rename: {e}"), 500
+        rel = os.path.relpath(dest, root).replace(os.sep, "/")
+        ledger("playlist_rename", src=full, dest=dest)
+        return jsonify(ok=True, rel=rel, name=os.path.basename(dest))
+
+    @bp.post("/api/playlist/delete")
+    @locked
+    def playlist_delete():
+        """Delete a saved playlist file. A copy goes into playlist-backups beside Attune's
+        settings first, the same folder an overwrite keeps its copy in; no copy, no
+        delete. Asked for 2026-12-21. This PC only (not in lanaccess.HOME)."""
+        body = request.get_json(silent=True) or {}
+        try:
+            root, full = _own_playlist(body.get("name"))
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
+        rel = os.path.relpath(full, root)
+        try:
+            d = os.path.join(ctx["cfgmod"].config_dir(), "playlist-backups")
+            os.makedirs(d, exist_ok=True)
+            stem, ext = os.path.splitext(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", rel))
+            copy = os.path.join(d, f"{stem} deleted {time.strftime('%Y-%m-%d %H%M%S')}{ext}")
+            shutil.copyfile(full, copy)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not keep a copy of the playlist "
+                                           f"first, so nothing was deleted: {e}"), 500
+        try:
+            os.remove(full)
+        except OSError as e:
+            return jsonify(ok=False, error=f"could not delete: {e}", kept=copy), 500
+        ledger("playlist_delete", src=full, kept=copy)
+        return jsonify(ok=True, kept=copy)
+
+    @bp.post("/api/open-location")
+    @locked
+    def open_location():
+        """Open Explorer on something in the side column: a saved playlist (the file
+        selected), the playlist folder or one folder inside it, or a folder of the
+        library. Asked for 2026-12-21 ("open location" on a right-click).
+
+        The caller never hands over a place of its own to open. A playlist is named the
+        way GET /api/playlist names it and must be a file that route could have shown; a
+        library folder must be one a song of this library sits in or under. This PC only:
+        the route is not in lanaccess.HOME, and the window it opens is on this machine."""
+        if sys.platform != "win32":
+            return jsonify(ok=False, error="opening a folder is Windows-only"), 501
+        body = request.get_json(silent=True) or {}
+        kind = str(body.get("kind") or "")
+        name = str(body.get("name") or "")
+        if kind in ("playlist", "playlists"):
+            if not playlist_dir or not os.path.isdir(playlist_dir):
+                return jsonify(ok=False, error="no playlist folder configured"), 400
+            try:
+                root = os.path.realpath(playlist_dir)
+                full = os.path.realpath(os.path.join(root, name.replace("/", os.sep)))
+                if os.path.commonpath([root, full]) != root:
+                    raise ValueError("outside")
+            except ValueError:
+                return jsonify(ok=False, error="not in the playlist folder"), 400
+            if kind == "playlist":
+                if not os.path.isfile(full) or not full.lower().endswith(_M3U_EXT):
+                    return jsonify(ok=False, error="not a playlist in the configured folder"), 404
+                subprocess.Popen(["explorer", "/select,", full])
+                return jsonify(ok=True, path=full)
+            if not os.path.isdir(full):
+                return jsonify(ok=False, error="no such folder in the playlist folder"), 404
+            subprocess.Popen(["explorer", full])
+            return jsonify(ok=True, path=full)
+        if kind == "folder":
+            bs = "\\"
+            base = name.replace("/", bs).rstrip(bs).lower()
+            if not base:
+                return jsonify(ok=False, error="bad request"), 400
+            known = False
+            for p in lib.paths:
+                pl = p.replace("/", bs).lower()
+                if pl.startswith(base + bs):
+                    known = True
+                    break
+            if not known:
+                return jsonify(ok=False, error="not a folder of this library"), 404
+            target = os.path.normpath(name.replace("/", bs).rstrip(bs) + bs)
+            if not os.path.isdir(target):
+                return jsonify(ok=False, error="that folder is not on disk right now"), 404
+            subprocess.Popen(["explorer", target])
+            return jsonify(ok=True, path=target)
+        return jsonify(ok=False, error="bad request"), 400
 
     @bp.get("/studio")
     def studio():

@@ -836,15 +836,19 @@ async function saveCollectionFromScreen() {
   } catch (e) { toast(e.message, true); }
 }
 
-async function deleteCollection() {
-  const c = findCollection(curCollection);
+/* Delete a collection: the one feeding the next mix (the button in Mix options), or the
+   one named (the side column's right-click menu). */
+async function deleteCollection(id) {
+  const c = findCollection(typeof id === 'string' ? id : curCollection);
   if (!c) return;
   if (!confirm(`Delete the collection "${c.name}"? The songs stay in your library.`)) return;
   try {
     await jpost('/api/collection/delete', { id: c.id });
-    curCollection = ''; store.set('collection', '');
+    const was = c.id === curCollection;
+    if (was) { curCollection = ''; store.set('collection', ''); }
     await loadCollections();
-    toast(`Deleted ${c.name}. Next mix draws from the full library`);
+    if (S.view === 'collection' && S._collId === c.id) loadLibrary(true);
+    toast(was ? `Deleted ${c.name}. Next mix draws from the full library` : `Deleted ${c.name}`);
   } catch (e) { toast(e.message, true); }
 }
 
@@ -2580,6 +2584,9 @@ async function loadPlaylists() {
       + list.map(p => item(p, true)).join('');
   }
   $('plList').innerHTML = html;
+  if (S.view === 'playlist' && !S.plex) {              // keep the one on screen marked
+    $('plList').querySelectorAll('li').forEach(l => l.classList.toggle('on', l.dataset.name === S.playlist));
+  }
   $('exportDir').textContent = j.dir ? 'Folder: ' + j.dir : 'No playlist folder configured';
   $('btnSaveDir').disabled = !j.dir;
   $('lSaveNew').disabled = !j.dir;
@@ -4248,7 +4255,7 @@ function bindEvents() {
   if (fbc) fbc.addEventListener('click', clearFilters);
 
   document.addEventListener('click', e => {
-    if (!e.target.closest('.ctxmenu')) $('ctx').hidden = true;
+    if (!e.target.closest('.ctxmenu')) { $('ctx').hidden = true; closeSideMenu(); }
     if (!e.target.closest('#colMenu') && !e.target.closest('#thead-row')) $('colMenu').hidden = true;
     if (!e.target.closest('.why')) $('why').hidden = true;
     if (!e.target.closest('.popover') && !e.target.closest('#toolbar button') && !e.target.closest('#toolbar .pill')
@@ -4312,7 +4319,510 @@ function bindEvents() {
       const i = firstSelected(); if (i != null) rateTrack(i, +e.key);
     }
     else if (e.key === 'Escape') { $('ctx').hidden = true; $('why').hidden = true;
-      $('eqPanel').hidden = true; $('colMenu').hidden = true; }
+      $('eqPanel').hidden = true; $('colMenu').hidden = true; closeSideMenu(); }
+  });
+  initSideMenus();
+}
+
+/* ------------------------------------------------------------------ side column menus
+   A right-click on anything in the left column opens a menu that fits it (asked for
+   2026-12-21: "everything on the left column needs to have a right click appropriate
+   menu"). One menu element, filled per kind of thing by sideMenuFor(); it is the same
+   .ctxmenu the song menu and the column chooser are, placed by placeFloating().
+   Every item calls what its button or click already calls, so there is one way to do each
+   thing. The one new server call is /api/open-location (this PC only).
+   The Menu key and Shift+F10 open the same menu on the item last clicked; the arrows and
+   Enter work it; Escape closes it. A right-click marks the item it landed on (ctxOn) and
+   does not open it: opening is the menu's first item. */
+let closeSideMenu = () => {};
+
+function sideIds() {
+  const rowsIn = j => (j.rows || []).filter(r => r.i >= 0).map(r => r.i);
+  // the two that answer with the first 500 of a longer list say how long it is
+  const outOf = (ids, j) => Object.assign(ids, { total: j.total });
+  return {
+    playlist: async name => rowsIn(await jget('/api/playlist?name=' + encodeURIComponent(name))),
+    smartlist: async id => (await jget('/api/smartlist/open?id=' + id)).ids || [],
+    collection: async id => (await jget('/api/collection/open?id=' + encodeURIComponent(id))).ids || [],
+    plex: async key => rowsIn(await jget('/api/plex/list?key=' + encodeURIComponent(key))),
+    folder: async path => {
+      const j = await jget('/api/lib/folders?deep=1&path=' + encodeURIComponent(path));
+      return outOf(j.ids, j);
+    },
+    smart: async view => {
+      const j = await jget('/api/lib/tracks?' +
+        new URLSearchParams({ smart: view, tn: '0', offset: '0', limit: '500' }));
+      return outOf(rowsIn(j), j);
+    },
+  };
+}
+
+/* Play, Play next, Add to queue: the three every list of songs gets. `get` fetches the
+   songs when the item is picked, so a menu costs nothing to open. */
+function sidePlayItems(what, get) {
+  const got = async () => {
+    const ids = await get();
+    if (!ids.length) { toast(`No songs of your library in ${what}`, true); return null; }
+    return ids;
+  };
+  const howMany = ids => ids.total > ids.length
+    ? `the first ${ids.length} of ${ids.total.toLocaleString()} songs`
+    : `${ids.length} song${ids.length === 1 ? '' : 's'}`;
+  const queue = next => async () => {
+    const ids = await got(); if (!ids) return;
+    queueStep(`${next ? 'Play' : 'Queue'} ${what}${next ? ' next' : ''}`, () => {
+      Player.queueAdd(ids, { next });
+      if (S.view === 'nowplaying') showNowPlaying();
+      toast(`${next ? 'Playing next' : 'Queued'}: ${howMany(ids)} from ${what}`);
+    });
+  };
+  return [
+    { label: 'Play', fn: async () => {
+        const ids = await got(); if (!ids) return;
+        Player.playList(ids, 0);
+        if (ids.total > ids.length) toast(`Playing ${howMany(ids)} from ${what}`);
+      } },
+    { label: 'Play next', fn: queue(true) },
+    { label: 'Add to queue', fn: queue(false) },
+  ];
+}
+
+function sideOpenLocation(kind, name) {
+  return jpost('/api/open-location', { kind, name });
+}
+function sidePrefsTab(tab) {
+  Prefs.open();
+  const b = document.querySelector(`#prefNav button[data-tab="${tab}"]`);
+  if (b) b.click();
+}
+async function sideSaveAsPlaylist(ids, suggested) {
+  const name = (prompt(`Name for the new playlist (${ids.length} songs):`, suggested) || '').trim();
+  if (!name) return;
+  const j = await jpost('/api/export/m3u_dir', { ids, name, new: true, flavor: $('flavor').value });
+  await loadPlaylists();
+  toast(`Saved "${j.name}" · ${j.count} songs`);
+}
+
+/* The menu for what was right-clicked: a list of {label, fn, bold, off, pc, tip} and '-'
+   for a line. `off` shows the item greyed; `pc` items are left out on a home-network
+   browser, where the thing they do happens at the PC. */
+function sideMenuFor(li) {
+  const ids = sideIds();
+  const plDir = !$('lSaveNew').disabled;                 // a playlist folder is set (loadPlaylists)
+  const plexOn = !!(S.stats && S.stats.plex);
+  const listOf = li && li.closest('#plList,#slList,#collList,#plxList,#folderTree');
+  const head = id => document.querySelector(`.foldhead[data-fold="${id}"]`);
+
+  const foldItem = id => {
+    const ul = $(id), shut = secFold.includes(id);
+    const empty = !!(ul && ul.querySelector('.empty-tree'));
+    return { label: shut ? 'Open this list' : 'Fold this list shut', off: empty && !shut,
+             fn: () => head(id).click() };
+  };
+  const headMenu = id => ({
+    slList: () => [
+      { label: 'New auto-playlist…', bold: true, fn: () => Smart.openEditor(null) },
+      '-', foldItem(id),
+      { label: 'Refresh', fn: () => Smart.loadList() },
+    ],
+    collList: () => [
+      { label: 'New collection from what is on screen…', bold: true, fn: saveCollectionFromScreen },
+      { label: 'Mix from the full library', off: !curCollection, fn: () => selectCollection('') },
+      '-', foldItem(id),
+      { label: 'Refresh', fn: loadCollections },
+    ],
+    plList: () => {
+      const folders = [...$('plList').querySelectorAll('li.plFolder')].map(f => f.dataset.pf);
+      const open = store.get('plOpen', []);
+      const setOpen = list => { store.set('plOpen', list); return loadPlaylists(); };
+      return [
+        { label: 'Save the list on screen as a new playlist…', bold: true,
+          off: $('listTools').hidden || !plDir, fn: () => { if ($('saveNewBox').hidden) openSaveNew(); } },
+        '-', foldItem(id),
+        folders.length && { label: 'Open every folder', off: folders.every(f => open.includes(f)), fn: () => setOpen(folders) },
+        folders.length && { label: 'Close every folder', off: !folders.some(f => open.includes(f)), fn: () => setOpen([]) },
+        { label: 'Refresh', fn: loadPlaylists },
+        '-',
+        { label: 'Open the playlist folder', pc: true, off: !plDir, fn: () => sideOpenLocation('playlists', '') },
+        { label: 'Change the playlist folder…', pc: true, fn: () => sidePrefsTab('playlists') },
+      ];
+    },
+    plxList: () => [
+      { label: 'Refresh from Plex', bold: true, fn: loadPlexLists },
+      foldItem(id),
+      '-',
+      { label: 'Plex settings…', pc: true, fn: () => sidePrefsTab('plex') },
+    ],
+  })[id]();
+  const paneMenu = () => {
+    const all = ['slList', 'collList', 'plList', 'plxList'];
+    const setFolds = list => { secFold = list; store.set('secFold', secFold); paintFolds(); };
+    return [
+      { label: 'Fold every list shut', off: all.every(x => secFold.includes(x)), fn: () => setFolds(all.slice()) },
+      { label: 'Open every list', off: !secFold.length, fn: () => setFolds([]) },
+    ];
+  };
+
+  if (!li) return paneMenu();
+  if (li.classList.contains('empty-tree')) return headMenu(listOf.id);
+  if (li.classList.contains('plFilterRow')) return headMenu('plList');
+  if (li.dataset.fold) return headMenu(li.dataset.fold);
+
+  if (li.id === 'smartHead') {
+    const open = !document.body.classList.contains('smartShut');
+    return [{ label: open ? 'Hide the smart views' : 'Show the smart views', bold: true, fn: () => li.click() }];
+  }
+  if (li.id === 'foldersHead') {
+    const open = !$('folderTree').hidden;
+    return [
+      { label: open ? 'Hide the folders' : 'Show the folders', bold: true, fn: toggleFolderPane },
+      { label: 'Refresh the folder list', fn: async () => {
+          _folderPaneLoaded = true; await loadFolderRoots();
+          if ($('folderTree').hidden) { $('folderTree').hidden = false; $('foldersTog').textContent = '▾'; }
+        } },
+      '-',
+      { label: 'Change the music folders…', pc: true, fn: () => sidePrefsTab('library') },
+    ];
+  }
+
+  // a saved playlist: a file in the playlist folder
+  if (listOf && listOf.id === 'plList' && li.classList.contains('plFolder')) {
+    const f = li.dataset.pf, open = store.get('plOpen', []).includes(f);
+    return [
+      { label: open ? 'Hide its playlists' : 'Show its playlists', bold: true, fn: () => li.click() },
+      '-',
+      { label: 'Open location', pc: true, fn: () => sideOpenLocation('playlists', f) },
+    ];
+  }
+  if (listOf && listOf.id === 'plList' && li.dataset.name) {
+    const name = li.dataset.name;
+    const shown = name.split('/').pop().replace(/\.m3u8?$/i, '');
+    const onScreen = S.view === 'playlist' && !S.plex && S.playlist === name;
+    // the Library view loads a page at a time, so what is on screen there is not a list
+    const screen = onScreen || S.view === 'library' ? [] : sendIds();
+    return [
+      { label: 'Open', bold: true, fn: () => showPlaylist(name) },
+      ...sidePlayItems(`"${shown}"`, () => ids.playlist(name)),
+      '-',
+      { label: 'Duplicate…', fn: async () => {
+          const j = await jget('/api/playlist?name=' + encodeURIComponent(name));
+          const got = j.rows.map(r => r.i);
+          if (!got.length) return toast(`No songs of your library in "${shown}"`, true);
+          if (j.missing.length && !confirm(`${j.missing.length} song${j.missing.length === 1 ? '' : 's'} in "${shown}" `
+            + `${j.missing.length === 1 ? 'is' : 'are'} not in your library and will not be in the copy. Go on?`)) return;
+          await sideSaveAsPlaylist(got, shown + ' (copy)');
+        } },
+      { label: screen.length ? `Put the ${screen.length} song${screen.length === 1 ? '' : 's'} on screen into it…` : 'Put the list on screen into it…', off: !screen.length,
+        tip: 'Replace what this playlist holds with the list on screen, in the order shown',
+        fn: async () => {
+          if (!confirm(`Replace what "${shown}" holds with the ${screen.length} songs on screen?\n\n`
+            + 'The file as it stood before the first change of the day is kept in playlist-backups, beside Attune\'s settings.')) return;
+          const j = await jpost('/api/export/m3u_dir', { ids: screen, replace: name, flavor: $('flavor').value });
+          await loadPlaylists();
+          toast(`Saved "${j.name}" · ${j.count} songs${j.kept ? `. The file as it was is kept in ${j.kept}` : ''}`);
+        } },
+      { label: 'Send to Plex as a playlist', off: !plexOn,
+        tip: plexOn ? 'Make a playlist of this name on your Plex server' : 'Plex is not set up: Preferences, Plex',
+        fn: async () => {
+          const got = await ids.playlist(name);
+          if (!got.length) return toast(`No songs of your library in "${shown}"`, true);
+          toast(`Creating the Plex playlist "${shown}", ${got.length} songs…`);
+          const j = await plexCreate(got, got[0], shown);
+          toast(`On Plex now: "${j.title || shown}" · ${j.matched ?? '?'} of ${got.length} songs`);
+          loadPlexLists();
+        } },
+      '-',
+      { label: 'Rename…', pc: true, fn: async () => {
+          const to = (prompt('New name for this playlist:', shown) || '').trim();
+          if (!to || to === shown) return;
+          const j = await jpost('/api/playlist/rename', { name, to });
+          if (S.view === 'playlist' && !S.plex && S.playlist === name) {
+            S.playlist = j.rel; $('viewLabel').textContent = j.rel;
+          }
+          await loadPlaylists();
+          if (S.view === 'playlist' && !S.plex && S.playlist === j.rel) showPlaylist(j.rel);
+          toast(`Renamed to "${j.name}"`);
+        } },
+      { label: 'Open location', pc: true, fn: () => sideOpenLocation('playlist', name) },
+      '-',
+      { label: 'Delete…', pc: true, fn: async () => {
+          if (!confirm(`Delete the playlist "${shown}"?\n\nThe file goes from the playlist folder. `
+            + 'The songs stay in your library, and a copy of the file is kept in playlist-backups, beside Attune\'s settings.')) return;
+          const j = await jpost('/api/playlist/delete', { name });
+          await loadPlaylists();
+          if (S.view === 'playlist' && !S.plex && S.playlist === name) loadLibrary(true);
+          toast(`Deleted "${shown}". A copy is kept in ${j.kept}`);
+        } },
+    ];
+  }
+
+  // an auto-playlist: saved rules
+  if (listOf && listOf.id === 'slList' && li.dataset.slid) {
+    const id = +li.dataset.slid;
+    const s = (S._smartlists || []).find(x => x.id === id);
+    if (!s) return null;
+    const filtering = curFilter.smart === String(id);
+    const saved = async () => { await Smart.loadList(); await loadFilterLists(); };
+    return [
+      { label: 'Open', bold: true, fn: () => Smart.open(id) },
+      ...sidePlayItems(`"${s.name}"`, () => ids.smartlist(id)),
+      '-',
+      { label: 'Edit rules…', fn: () => Smart.openEditor(s) },
+      { label: 'Rename…', fn: async () => {
+          const name = (prompt('New name for this auto-playlist:', s.name) || '').trim();
+          if (!name || name === s.name) return;
+          await jpost('/api/smartlist/save', { id, name, rules: s.rules });
+          await saved();
+          if (S.view === 'smartlist' && S._slId === id) $('viewLabel').textContent = name;
+          toast(`Renamed to "${name}"`);
+        } },
+      { label: 'Duplicate…', fn: async () => {
+          const name = (prompt('Name for the copy:', s.name + ' (copy)') || '').trim();
+          if (!name) return;
+          await jpost('/api/smartlist/save', { name, rules: s.rules });
+          await saved();
+          toast(`Made "${name}" with the same rules`);
+        } },
+      filtering
+        ? { label: 'Stop using its rules as the mix filter', fn: () => { setFilter({ ...curFilter, smart: '' }); toast('Filter cleared: any song may be picked'); } }
+        : { label: 'Use its rules as the mix filter', fn: () => {
+            setFilter({ ...curFilter, smart: String(id), smartName: s.name, smartRules: s.rules });
+            toast(`Mixes now pick only from the rules of ${s.name}`);
+          } },
+      { label: 'Save its songs as a playlist…', off: !plDir, fn: async () => {
+          const got = await ids.smartlist(id);
+          if (!got.length) return toast(`"${s.name}" matches no songs right now`, true);
+          await sideSaveAsPlaylist(got, s.name);
+        } },
+      '-',
+      { label: 'Delete…', fn: async () => {
+          if (!confirm(`Delete the auto-playlist "${s.name}"? Its rules go; the songs stay in your library.`)) return;
+          await Smart.remove(id);
+          await loadFilterLists();
+          toast(`Deleted ${s.name}`);
+        } },
+    ];
+  }
+
+  // a collection: a saved subset a mix can be drawn from
+  if (listOf && listOf.id === 'collList' && li.dataset.cid) {
+    const id = li.dataset.cid, c = findCollection(id);
+    if (!c) return null;
+    return [
+      { label: 'Open', bold: true, fn: () => openCollection(id) },
+      ...sidePlayItems(`"${c.name}"`, () => ids.collection(id)),
+      '-',
+      curCollection === id
+        ? { label: 'Mix from the full library again', fn: () => selectCollection('') }
+        : { label: 'Mix only from this collection', fn: () => selectCollection(id) },
+      { label: 'Rename…', fn: async () => {
+          const name = (prompt('New name for this collection:', c.name) || '').trim();
+          if (!name || name === c.name) return;
+          if (c.missing && !confirm(`${c.missing} song${c.missing === 1 ? '' : 's'} of "${c.name}" `
+            + `${c.missing === 1 ? 'is' : 'are'} no longer in your library and will not be carried into "${name}". Go on?`)) return;
+          // A collection is kept under its name, so a new name is a new collection with
+          // the same songs; the old one goes only after the new one is safely saved.
+          const got = await ids.collection(id);
+          const j = await jpost('/api/collection/save', { name, ids: got });
+          await jpost('/api/collection/delete', { id });
+          const fed = curCollection === id, shown = S.view === 'collection' && S._collId === id;
+          if (fed) { curCollection = j.id; store.set('collection', j.id); }
+          await loadCollections();
+          if (shown) openCollection(j.id);
+          toast(`Renamed to "${name}"`);
+        } },
+      '-',
+      { label: 'Remove this collection…', tip: 'The collection goes; the songs stay in your library',
+        fn: () => deleteCollection(id) },
+    ];
+  }
+
+  // a playlist on the Plex server
+  if (listOf && listOf.id === 'plxList' && li.dataset.plex) {
+    const key = li.dataset.plex, p = S.plexLists.find(x => x.key === key);
+    if (!p) return null;
+    const sel = selectedIds();
+    const why = p.smart ? 'Plex builds this playlist from a rule, so it cannot be changed here' : '';
+    return [
+      { label: 'Open', bold: true, fn: () => showPlexList(key) },
+      ...sidePlayItems(`"${p.title}"`, () => ids.plex(key)),
+      '-',
+      { label: sel.length ? `Add the ${sel.length} selected song${sel.length === 1 ? '' : 's'} to it` : 'Add the selected songs to it',
+        off: p.smart || !sel.length, tip: why || 'Select songs in the list first', fn: () => plexAdd(key, sel) },
+      { label: 'Rename…', off: p.smart, tip: why, fn: async () => { await showPlexList(key); await plexRename(); } },
+      { label: 'Delete from Plex…', off: p.smart, tip: why, fn: async () => { await showPlexList(key); await plexDelete(); } },
+      '-',
+      { label: 'Refresh from Plex', fn: loadPlexLists },
+    ];
+  }
+
+  // a folder of the library
+  if (listOf && listOf.id === 'folderTree' && li.dataset.path != null) {
+    const path = li.dataset.path;
+    const shown = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
+    return [
+      { label: 'Show its songs', bold: true, fn: () => openFolder(path) },
+      { label: li._kids ? 'Hide its subfolders' : 'Show its subfolders', fn: () => toggleFolderChildren(li) },
+      ...sidePlayItems(`the folder ${shown}`, () => ids.folder(path)),
+      '-',
+      { label: 'Open in Explorer', pc: true, fn: () => sideOpenLocation('folder', path) },
+    ];
+  }
+
+  // a smart view
+  if (li.dataset.smart) {
+    const view = li.dataset.smart, label = SMART_LABELS[view];
+    const fresh = async () => {
+      try { S.stats = await jget('/api/lib/stats'); paintStats(S.stats); } catch {}
+      if (S.view === 'library' && S.smart === view) loadLibrary(false);
+    };
+    if (view === 'missing') return [
+      { label: 'Open', bold: true, fn: () => loadSmart(view) },
+      { label: 'Refresh the count', fn: fresh },
+      '-',
+      { label: 'Look for the files again', pc: true, off: $('btnVerify').disabled,
+        tip: 'Check every song of the library is still where it was. Reads only; nothing is moved or removed',
+        fn: () => { loadSmart(view); return startVerify(); } },
+    ];
+    return [
+      { label: 'Open', bold: true, fn: () => loadSmart(view) },
+      ...sidePlayItems(label, () => ids.smart(view)),
+      '-',
+      { label: 'Refresh', fn: fresh },
+    ];
+  }
+
+  // the top items
+  const view = li.dataset.view;
+  if (view === 'library') return [
+    { label: 'Open', bold: true, fn: () => { S.smart = ''; S.folder = null; return loadLibrary(true); } },
+    { label: 'Show as a list', off: S.viewMode !== 'grid', fn: () => setViewMode('list') },
+    { label: 'Show as album covers', off: S.viewMode === 'grid', fn: () => setViewMode('grid') },
+    '-',
+    { label: 'Read the library again', pc: true, off: $('reloadNow').disabled,
+      tip: 'Load the library afresh, so songs added by a scan show up. The same as Reload in Preferences',
+      fn: startReload },
+  ];
+  if (view === 'nowplaying') {
+    const n = Player.q.filter(i => i >= 0).length;
+    return [
+      { label: 'Open', bold: true, fn: showNowPlaying },
+      '-',
+      { label: 'Shuffle what is left', off: n < 2, fn: () => $('qShuffle').click() },
+      { label: 'Save the queue as a new playlist…', off: !n || !plDir,
+        fn: async () => { await showNowPlaying(); if ($('saveNewBox').hidden) openSaveNew(); } },
+      '-',
+      { label: 'Clear the queue', off: !n, fn: () => $('qClear').click() },
+    ];
+  }
+  if (view === 'mix') {
+    const none = !S.mix.length;
+    return [
+      { label: 'Open', bold: true, fn: showMix },
+      { label: 'Play', off: none, fn: () => Player.playList(keepIds(S.mix, S.outside), 0) },
+      '-',
+      { label: 'Save as a new playlist…', off: none || !plDir,
+        fn: async () => { await showMix(); if ($('saveNewBox').hidden) openSaveNew(); } },
+      { label: 'Send to Plex', off: none || !plexOn,
+        tip: plexOn ? '' : 'Plex is not set up: Preferences, Plex', fn: async () => { await showMix(); return sendPlexNow(); } },
+      '-',
+      { label: 'Show the magic', off: none, fn: showMagic },
+    ];
+  }
+  if (view === 'magic') return [{ label: 'Open', bold: true, fn: showMagic }];
+  if (view === 'failures') return [
+    { label: 'Open', bold: true, fn: showFailures },
+    { label: 'Refresh the count', fn: async () => {
+        try { S.stats = await jget('/api/lib/stats'); paintStats(S.stats); } catch {}
+        if (S.view === 'failures') showFailures();
+      } },
+  ];
+  if (view === 'diagnostics') return [{ label: 'Open', bold: true, fn: showDiagnostics }];
+  return paneMenu();
+}
+
+function initSideMenus() {
+  const left = $('left'); if (!left) return;
+  const m = document.createElement('ul');
+  m.id = 'sideMenu'; m.className = 'ctxmenu'; m.hidden = true; m.tabIndex = -1;
+  m.setAttribute('role', 'menu');
+  document.body.appendChild(m);
+  let items = [], on = null, byKeys = false;
+
+  closeSideMenu = () => {
+    if (m.hidden) return;
+    m.hidden = true;
+    if (on) { on.classList.remove('ctxOn'); if (byKeys && on.isConnected) on.focus({ preventScroll: true }); }
+    on = null; byKeys = false;
+  };
+  const openAt = (list, x, y, li, keys) => {
+    closeSideMenu();
+    $('ctx').hidden = true; $('colMenu').hidden = true;
+    // what does not apply here is left out, then no line first, last or twice running
+    list = list.filter(it => it && !(REMOTE && it.pc));
+    items = list.filter((it, k) => it !== '-' || (k > 0 && list[k - 1] !== '-'));
+    while (items[0] === '-') items.shift();
+    while (items[items.length - 1] === '-') items.pop();
+    if (!items.length) return;
+    m.innerHTML = items.map((it, k) => it === '-' ? '<li class="sep" role="separator"></li>'
+      : `<li data-k="${k}" role="menuitem" class="${it.off ? 'off' : ''}${it.pc ? ' pc-only' : ''}"`
+        + `${it.tip ? ` title="${esc(it.tip)}"` : ''}>`
+        + `${it.bold ? `<b>${esc(it.label)}</b>` : `<span class="hlbl">${esc(it.label)}</span>`}</li>`).join('');
+    on = li; byKeys = keys;
+    if (on) on.classList.add('ctxOn');
+    placeFloating(m, x, y);
+    if (keys) { m.focus({ preventScroll: true }); step(1); }
+  };
+  const live = () => [...m.querySelectorAll('li[data-k]:not(.off)')];
+  const step = d => {
+    const l = live(); if (!l.length) return;
+    const at = l.findIndex(x => x.classList.contains('kb'));
+    l.forEach(x => x.classList.remove('kb'));
+    const nx = l[(at < 0 ? (d > 0 ? 0 : l.length - 1) : (at + d + l.length) % l.length)];
+    nx.classList.add('kb'); nx.scrollIntoView({ block: 'nearest' });
+  };
+  const run = li => {
+    if (!li || li.classList.contains('off')) return;
+    const it = items[+li.dataset.k];
+    closeSideMenu();
+    // after this click has finished, so the window's own "click elsewhere closes it"
+    // handlers do not shut what the item is about to open
+    setTimeout(async () => {
+      try { await it.fn(); } catch (e) { toast(e.message, true); }
+    }, 0);
+  };
+  m.addEventListener('click', e => run(e.target.closest('li[data-k]')));
+  m.addEventListener('contextmenu', e => e.preventDefault());
+  m.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') step(1);
+    else if (e.key === 'ArrowUp') step(-1);
+    else if (e.key === 'Enter' || e.key === ' ') run(m.querySelector('li.kb'));
+    else if (e.key === 'Escape' || e.key === 'Tab') closeSideMenu();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+
+  // A click on an item makes it the one the Menu key and Shift+F10 act on.
+  left.addEventListener('mousedown', e => {
+    const li = e.target.closest('li');
+    if (!li || e.target.closest('input')) return;
+    li.tabIndex = -1;
+    if (e.button === 2) li.focus({ preventScroll: true });
+  });
+  left.addEventListener('click', e => {
+    const li = e.target.closest('li');
+    if (li && li.isConnected && !e.target.closest('input')) { li.tabIndex = -1; li.focus({ preventScroll: true }); }
+  });
+  left.addEventListener('contextmenu', e => {
+    if (e.target.closest('input')) return;          // the find box keeps its own Copy and Paste
+    e.preventDefault();
+    const li = e.target.closest('li');
+    const list = sideMenuFor(li);
+    if (!list) return;
+    const keys = e.button !== 2;                    // the Menu key or Shift+F10, not the mouse
+    let x = e.clientX, y = e.clientY;
+    if (keys && li) { const r = li.getBoundingClientRect(); x = r.left + 28; y = r.bottom - 2; }
+    openAt(list, x, y, li, keys);
   });
 }
 

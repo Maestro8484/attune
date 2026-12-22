@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-21, a right-click menu on everything in the side column)
+
+- **Right-click anything in the left column and get what you can do with it.** A saved playlist, an auto-playlist, a collection, a Plex playlist, a folder, a smart view, each heading and the items at the top each open a menu that fits: Open, Play, Play next, Add to queue, Rename, Duplicate, Edit rules, Open location, Remove and the like. Play and Add to queue on a folder take the songs of its subfolders too, so an artist's folder plays the artist. The Menu key and Shift+F10 open the same menu on the item last clicked. A saved playlist can now be renamed or deleted from its menu; a deleted one is kept as a copy in playlist-backups first.
+
 ### Added (2026-12-21, a library you scanned is never thrown away by an update)
 
 - **Every new version is checked against the libraries the old ones made.** A small sample library written by each published version, 0.1.0 to 0.2.5, is opened by the new code on every change; it has to keep every song, sound reading, fingerprint, star and play count, keep its kind of fingerprint, and still make a mix, or the change is stopped. No update may ask you to delete your library or scan it again.
