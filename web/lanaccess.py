@@ -40,6 +40,7 @@ HOME_NETS = tuple(ipaddress.ip_network(n) for n in
                   ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 LOOPBACK = ("127.0.0.1", "::1")
 NAME_SUFFIXES = ("", ".local", ".lan", ".home", ".localdomain", ".home.arpa")
+EASY_NAME = "attune.local"       # the name announced while the door is open; row 96
 
 # The words each refusal carries. The tests recognise the guard's own refusal by them.
 OUTSIDE = "only computers on this home network can reach Attune"
@@ -131,6 +132,8 @@ def names_us_on_the_network(netloc):
         return False
     if is_home_address(h):
         return True
+    if h == EASY_NAME:
+        return True                 # a .local name only ever resolves inside the house
     me = machine_name()
     return bool(me) and h in {me + s for s in NAME_SUFFIXES}
 
@@ -230,6 +233,8 @@ def register(app, cfgmod):
         # addresses on this PC are usually virtual adapters (Hyper-V, WSL) a laptop
         # cannot reach, so they are not offered.
         names = ([machine_name().upper()] if machine_name() else []) + own_addresses()[:1]
+        if os.environ.get(NAME_ENV):
+            names.insert(0, EASY_NAME)             # the easy one first
         return jsonify(on=bool(s.get("lan_open")), port=port,
                        door=os.environ.get("ATTUNE_LAN_STATUS", ""),
                        addresses=[f"http://{n}:{port}" for n in names])
@@ -293,6 +298,93 @@ def open_door(gate, port):
 
 CLOSED = "closed"
 STATUS_ENV = "ATTUNE_LAN_STATUS"     # what Preferences says about the door; same process
+NAME_ENV = "ATTUNE_LAN_NAME"         # set while attune.local is announced; same process
+NO_NAME_ENV = "ATTUNE_NO_LAN_NAME"   # set to anything: never announce (the tests set it)
+
+
+class NameAnnouncer:
+    """Answers to the name attune.local on the home network while the door is open, so
+    the address to type is http://attune.local:8780 and not a PC name or a row of
+    numbers. TODO.md row 96, Joe 2026-12-21: "easier to type in lan address ... like esp32
+    wifi identifiers". It is the same mechanism his ESP32 boards use, mDNS, through the
+    zeroconf library, which answers the name with this PC's home-network address.
+
+    Nothing here can stop the door. With the library missing, no home-network address,
+    or the name already taken by another PC running Attune, the name is simply not
+    offered and Preferences shows the PC's own name and address as before. Announcing
+    takes a second or two (the name is checked for a clash first), so it runs beside the
+    Save that opened the door, not inside it."""
+
+    SERVICE = "_http._tcp.local."
+
+    def __init__(self):
+        self.zc = None
+        self.info = None
+        self.wanted = 0              # raised by every start and stop; a late thread checks it
+        self.lock = threading.Lock()
+
+    def start(self, port):
+        if os.environ.get(NO_NAME_ENV):
+            return False
+        addrs = own_addresses()[:1]
+        if not addrs:
+            return False
+        try:
+            import zeroconf  # noqa: F401
+        except Exception:
+            return False
+        with self.lock:
+            self.wanted += 1
+            mine = self.wanted
+        os.environ[NAME_ENV] = EASY_NAME
+        threading.Thread(target=self._announce, args=(port, addrs[0], mine), daemon=True,
+                         name="attune-network-name").start()
+        return True
+
+    def _announce(self, port, addr, mine):
+        zc = info = None
+        try:
+            from zeroconf import IPVersion, ServiceInfo, Zeroconf
+            zc = Zeroconf(interfaces=[addr], ip_version=IPVersion.V4Only)
+            info = ServiceInfo(self.SERVICE, "Attune." + self.SERVICE,
+                               addresses=[socket.inet_aton(addr)], port=port,
+                               server=EASY_NAME + ".", properties={"path": "/"})
+            zc.register_service(info)
+        except Exception:
+            # the name is taken, or the network would not carry it: go without
+            self._close(zc, None)
+            with self.lock:
+                if self.wanted == mine:
+                    os.environ.pop(NAME_ENV, None)
+            return
+        with self.lock:
+            if self.wanted == mine:
+                self.zc, self.info = zc, info
+                return
+        self._close(zc, info)        # the door was closed while the name was going out
+
+    @staticmethod
+    def _close(zc, info):
+        try:
+            if zc is not None and info is not None:
+                zc.unregister_service(info)
+        except Exception:
+            pass
+        try:
+            if zc is not None:
+                zc.close()
+        except Exception:
+            pass
+
+    def stop(self):
+        with self.lock:
+            self.wanted += 1
+            zc, info, self.zc, self.info = self.zc, self.info, None, None
+        os.environ.pop(NAME_ENV, None)
+        if zc is not None:
+            # saying goodbye to the network takes a moment; Save does not wait for it
+            threading.Thread(target=self._close, args=(zc, info), daemon=True,
+                             name="attune-network-name-off").start()
 
 
 class DoorKeeper:
@@ -304,16 +396,21 @@ class DoorKeeper:
     def __init__(self, gate, port):
         self.gate, self.port = gate, port
         self.srv = None
+        self.name = NameAnnouncer()
         self.lock = threading.Lock()
         os.environ[STATUS_ENV] = CLOSED
+        os.environ.pop(NAME_ENV, None)
 
     def set(self, on):
         with self.lock:
             if on and self.srv is None:
                 self.srv, words = open_door(self.gate, self.port)
                 os.environ[STATUS_ENV] = words
+                if self.srv is not None:
+                    self.name.start(self.port)
             elif not on and self.srv is not None:
                 srv, self.srv = self.srv, None
+                self.name.stop()
                 srv.shutdown()
                 srv.server_close()
                 os.environ[STATUS_ENV] = CLOSED

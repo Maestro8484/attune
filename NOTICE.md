@@ -39,7 +39,7 @@ mutagen is linked into the program itself, so the program as distributed is a co
 
 **Corresponding source for the bundled FFmpeg.** The binary shipped is an unmodified build published by gyan.dev, which states its builds are GPLv3 and links to the exact FFmpeg commit each one was built from ([gyan.dev/ffmpeg/builds](https://www.gyan.dev/ffmpeg/builds/), source at [ffmpeg.org](https://ffmpeg.org/download.html)). Attune does not patch it, wrap it, or link against it; it is launched as a separate program. The source for that build is FFmpeg's own, at the release gyan.dev names for it, and the exact versions of the libraries compiled into it are listed in the README.txt inside gyan.dev's own download of the same build. Attune does not keep a copy of those sources. If the links above ever stop working, open an issue on this repository and we will help you find the same sources.
 
-**Two libraries are LGPL and are worth naming separately**, because the way they are built differs. **libsndfile** is a DLL that ships next to the program and is loaded at run time, which is the ordinary LGPL arrangement. **libsoxr** is compiled into the `python-soxr` extension module rather than shipped as its own DLL. Both wheels are the unmodified ones from PyPI, and both projects publish their source. Under the GPL-3.0 position above, LGPL-2.1-or-later terms are compatible either way.
+**Two libraries are LGPL and are worth naming separately**, because the way they are built differs. **libsndfile** is a DLL that ships next to the program and is loaded at run time, which is the ordinary LGPL arrangement. **libsoxr** is compiled into the `python-soxr` extension module rather than shipped as its own DLL. Both wheels are the unmodified ones from PyPI, and both projects publish their source. Under the GPL-3.0 position above, LGPL-2.1-or-later terms are compatible either way. A third, **zeroconf** (what lets the PC answer to the name attune.local on a home network), joins them in the version after 0.2.6: it is LGPL-2.1-or-later, the unmodified wheel from PyPI, and its project publishes its source.
 
 **If you want a build with no GPL parts in it**, three things have to change: mutagen, which is what reads and writes tags; the bundled FFmpeg; and the tool the app is frozen with. Replacing mutagen was considered for v0.1.0 and rejected, because Attune writes tags through it and it is not a drop-in swap.
 
@@ -89,6 +89,7 @@ At the time of writing that is 48 Python packages, 14 native libraries and progr
 | FFmpeg | GPL-3.0-or-later | See section 3. Separate program, unmodified gyan.dev build. |
 | libsndfile | LGPL-2.1-or-later | DLL inside the soundfile wheel. Decodes wav, flac, ogg, opus. |
 | libsoxr | LGPL-2.1-or-later | Compiled into the python-soxr extension. Resampling. |
+| zeroconf | LGPL-2.1-or-later | The name attune.local on the home network, while the door in Preferences is open. In the version after 0.2.6. |
 | certifi | MPL-2.0 | The list of certificate authorities Python trusts. |
 | PyInstaller | GPL-2.0-or-later with bootloader exception | The tool the app is frozen with. See section 3. |
 

@@ -48,3 +48,10 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
         "-", f"{len(skipped)} of {total} checks were switched off, not run")
     for reason, count in sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])):
         terminalreporter.write_line(f"  {count:>4}  {reason}")
+
+
+# The home-network door announces the name attune.local when it opens (web/lanaccess.py
+# NameAnnouncer, TODO.md row 96). No test may put a name on the real network, so the
+# announcer is switched off for the whole suite; tests/test_lan_name.py switches it back
+# on against a stand-in for the library.
+os.environ.setdefault("ATTUNE_NO_LAN_NAME", "1")

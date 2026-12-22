@@ -26,6 +26,9 @@
 #       the analyzer half, frozen as the separate analyzer\AttuneAnalyzer.exe.
 #   onnxruntime + protobuf + flatbuffers
 #       CLAP embedding and the optional learned metric head, without torch.
+#   zeroconf + ifaddr
+#       the name attune.local on the home network while the door is open (LGPL-2.1-or-later
+#       and MIT). Without them the door still opens and only the PC's own name is offered.
 #   There is deliberately NO torch here: the shipped app never imports it.
 #   There is deliberately NO pytest here: this environment builds, it does not test.
 altgraph==0.17.5
@@ -42,6 +45,7 @@ decorator==5.3.1
 Flask==3.1.3
 flatbuffers==25.12.19
 idna==3.18
+ifaddr==0.2.0
 itsdangerous==2.2.0
 Jinja2==3.1.6
 joblib==1.5.3
@@ -78,3 +82,4 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 watchdog==6.0.0
 Werkzeug==3.1.9
+zeroconf==0.154.1

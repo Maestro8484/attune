@@ -53,13 +53,13 @@ dependencies = [
 # torch is intentionally unpinned: install the right CPU/CUDA build from pytorch.org first.
 [project.optional-dependencies]
 app = ["flask>=3.0", "requests>=2.31", "pywebview>=5", "watchdog>=6",
-       "onnxruntime>=1.20"]
+       "onnxruntime>=1.20", "zeroconf>=0.150"]
 neural = ["torch", "transformers>=4.40"]
 bridge = ["flask>=3.0", "watchdog>=6"]
 learned = ["onnxruntime>=1.20"]
 dev = ["pytest>=8"]
 all = ["flask>=3.0", "requests>=2.31", "pywebview>=5", "watchdog>=6",
-       "onnxruntime>=1.20", "torch", "transformers>=4.40"]
+       "onnxruntime>=1.20", "zeroconf>=0.150", "torch", "transformers>=4.40"]
 
 [project.scripts]
 attune-scan   = "scan:main"      # import/analyze a library -> mixer.db

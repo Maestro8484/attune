@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-21, an address you can type)
+
+- **Attune answers to `http://attune.local:8780` on your home network.** While Let other computers on my home network open Attune is on, the PC now also goes by the name attune.local, the way a smart plug or a network music player does, so there is no PC name or row of numbers to remember. Preferences, Home network shows it first, with the PC's own name and address after it as before. A phone or laptop that cannot find names ending in .local (some older Android phones) still gets in by the numbers. If two PCs in one house run Attune, the first one keeps the name and the second offers its own name only.
+
 ## [0.2.6] - 2026-12-21
 
 ### Added (2026-12-21, a right-click menu on everything in the side column)
