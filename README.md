@@ -205,10 +205,11 @@ while the PC does the listening, the mixing and the library.
 It came in 0.2.6, and it's off until you turn it on:
 
 1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
-   home network open Attune** and press **Save**. The same page shows the address, something
-   like `http://YOURPC:8780`.
-2. Type that address into the browser on the laptop. The first time, Windows may ask whether
-   Attune can use the network, so allow it for private networks.
+   home network open Attune** and press **Save**. The first time, Windows may ask on the PC
+   whether Attune can use the network, so allow it for private networks. The same page then
+   shows the address, something like `http://YOURPC:8780`.
+2. Type that address into the browser on the laptop. If it doesn't open, check that Windows
+   on the PC has your home network set to Private.
 
 From there the laptop does pretty much everything you'd do to make or fix a playlist (mixes,
 Radio, Blend, Adventure, More Like This, saving, auto-playlists, collections, your Plex
