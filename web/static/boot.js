@@ -25,6 +25,7 @@
     ['first-run', () => Prefs.checkFirstRun()], // "point at your music" wizard
     ['auto-playlists', () => Smart.init()],     // tree + rules editor
     ['trace', () => Trace.bind()],              // the mix trace strip and drawer
+    ['menu bar', () => MenuBar.init()],         // File, Edit, View, Controls, Tools, Help
   ];
   for (const [name, fn] of steps) {
     try { fn(); } catch (e) { console.error(`[boot] ${name} failed`, e); }

@@ -96,7 +96,8 @@ def test_the_pc_only_list_is_what_the_design_says(client):
                  "plexsyncjob.ps_preview", "plexsyncjob.ps_apply", "plexsyncjob.ps_status",
                  "plexsyncjob.ps_open", "plexsyncjob.ps_rescan", "plexsyncjob.ps_cancel",
                  "lan_state", "studio.open_location", "studio.playlist_rename",
-                 "studio.playlist_delete", "places.places_list", "places.places_open"}
+                 "studio.playlist_delete", "places.places_list", "places.places_open",
+                 "help_open", "window_close"}
     assert not (must_stay & lan.HOME), sorted(must_stay & lan.HOME)
 
 

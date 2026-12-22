@@ -2541,7 +2541,10 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # script at its first lines and left a dead window on every start.
         lay = {k: v for k, v in lay.items()
                if k in cfgmod.LAYOUT_KEYS and _layout_shape_ok(k, v)}
-        r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";",
+        # The desktop program says it has a window of its own to close, so File, Exit is
+        # offered there and not in a browser tab (web/static/menubar.js).
+        shell = " window.ATTUNE_SHELL = true;" if app.extensions.get("attune_close") else ""
+        r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";" + shell,
                      mimetype="text/javascript")
         r.headers["Cache-Control"] = "no-store"
         # A script can be pulled into any web page by its address. This tells the browser
@@ -2760,6 +2763,47 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         except Exception as e:                                  # noqa: BLE001
             return jsonify(ok=False, error=str(e), url=PLEX_KEY_HELP_URL), 500
         return jsonify(ok=True, url=PLEX_KEY_HELP_URL)
+
+    # The two pages Help in the menu bar opens (TODO.md row 95). The caller names one of
+    # them by its key and never hands over an address, so this cannot be made to open
+    # anything else. web/static/menubar.js holds the same two for a browser on the home
+    # network, which opens them itself; tests/test_menu_bar.py keeps the two in step.
+    HELP_PAGES = {"project": "https://github.com/Maestro8484/attune",
+                  "releases": "https://github.com/Maestro8484/attune/releases"}
+
+    @app.post("/api/help/open")
+    def help_open():
+        """Open Attune's page on the web, or its list of versions, in the real browser,
+        for the same reason /api/help/plex-key does: a link inside the program's own
+        window can land nowhere."""
+        if lan.caller(request) != "pc":
+            return jsonify(ok=False, error="only available on the Attune machine itself"), 403
+        url = HELP_PAGES.get(str((request.get_json(silent=True) or {}).get("page") or ""))
+        if not url:
+            return jsonify(ok=False, error="no such help page"), 400
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception as e:                                  # noqa: BLE001
+            return jsonify(ok=False, error=str(e), url=url), 500
+        return jsonify(ok=True, url=url)
+
+    @app.post("/api/window/close")
+    def window_close():
+        """File, Exit in the menu bar: close the program's own window, exactly as the X
+        in its corner does. Only the desktop program has a window to close; it hands the
+        way to close it over as app.extensions["attune_close"]. Anywhere else (the
+        developer's server in a browser tab) there is nothing to close and it says so."""
+        if lan.caller(request) != "pc":
+            return jsonify(ok=False, error="only available on the Attune machine itself"), 403
+        closer = app.extensions.get("attune_close")
+        if closer is None:
+            return jsonify(ok=False, error="this copy of Attune has no window of its own to close"), 501
+        # a moment later, so this answer reaches the page before the window goes
+        t = threading.Timer(0.25, closer)
+        t.daemon = True
+        t.start()
+        return jsonify(ok=True)
 
     # ---- Folder picker: a read-only local directory browser for the first-run wizard
     # and Preferences -> Library. Attune is local-first — the server already reads audio

@@ -2851,6 +2851,28 @@ function currentExportIds() {
   if (S.view === 'smartlist' && S._slIds && S._slIds.length) return S._slIds;
   return S.rows.filter(r => r.i >= 0).map(r => r.i);
 }
+function selectAllRows() {
+  S.rows.forEach(r => { if (r.i >= 0) S.sel.add(r.i); });
+  repaintRowState();
+}
+/* What Del does to the selected songs, by the list on screen: out of the queue, out of
+   the mix (undoable via the chips), or out of the Plex playlist that is open. Nothing in
+   any other list. Returns the words for it, or '' where Del does nothing. */
+function removeHereWords() {
+  if (S.view === 'nowplaying') return 'Remove from the queue';
+  if (S.view === 'playlist' && S.plex) return S.plex.smart ? '' : 'Remove from this Plex playlist';
+  if (S.view === 'mix') return 'Remove from the mix';
+  return '';
+}
+function removeSelectedHere() {
+  const ids = selectedIds();
+  if (S.view === 'nowplaying') {
+    if (ids.length) queueStep(ids.length > 1 ? `Remove ${ids.length} songs from the queue` : `Remove ${songLabel(ids[0])} from the queue`,
+      () => { Player.removeFromQueue(ids); showNowPlaying(); });
+  }
+  else if (S.view === 'playlist' && S.plex) plexRemoveSelected();
+  else if (S.view === 'mix') { if (ids.length) dropTracks(ids); }
+}
 function firstSelected() {
   for (const r of S.rows) if (S.sel.has(r.i) && r.i >= 0) return r.i;
   return null;
@@ -3563,11 +3585,94 @@ function placeFloating(el, x, y, pad = 6) {
 }
 
 /* ------------------------------------------------------------------ column chooser */
+/* Show or hide one column. Two always stay. Used by the list the header's right-click
+   opens and by View, Columns in the menu bar. */
+async function toggleCol(c) {
+  if (visCols.has(c)) { if (visCols.size > 2) visCols.delete(c); }
+  else visCols.add(c);
+  store.set('cols', [...visCols]);
+  // rows fetched while Track was off carry no track number: fetch them now
+  if (c === 'track' && visCols.has('track')) {
+    try { await fillTrackNos(S.rows); } catch (err) { /* the column shows blank */ }
+  }
+  renderHead();
+  renderRows(S.rows, { seed: S.seed });
+}
 function openColMenu(x, y) {
   const m = $('colMenu');
   m.innerHTML = COLS.filter(c => c.id !== 'pos' && c.id !== 'fit').map(c =>
     `<li data-col="${c.id}"><span class="ck">${visCols.has(c.id) ? '✓' : ''}</span>${c.label}</li>`).join('');
   placeFloating(m, x, y);
+}
+
+/* ------------------------------------------------------------------ what a song can have done to it
+   One place for every action of the song menu, so the right-click menu and the menu bar
+   at the top of the window (menubar.js) do each thing the same way. `on` is what it acts
+   on: the song, its row, and the songs a selection-wide item applies to. */
+function songAct(act, on, x, y) {
+  const { i, row, ids } = on;
+  const artistsOf = list => [...new Set(list.map(x => artistOf(x) || (x === i ? row.artist : ''))
+    .filter(Boolean))];
+  switch (act) {
+    case 'undo': History.undo(); break;
+    case 'redo': History.redo(); break;
+    case 'mix': doMix(i); break;
+    case 'blend': doBlend(ids); break;
+    case 'adventure': doAdventure(ids); break;
+    case 'play': Player.playTrack(i); break;
+    case 'playnext': queueStep(ids.length > 1 ? `Play ${ids.length} songs next` : `Play ${songLabel(i, row)} next`, () => {
+        Player.queueAdd(ids, { next: true });
+        if (S.view === 'nowplaying') showNowPlaying();
+        toast('Playing next');
+      }); break;
+    case 'queue': queueStep(ids.length > 1 ? `Queue ${ids.length} songs` : `Queue ${songLabel(i, row)}`, () => {
+        Player.queueAdd(ids);
+        if (S.view === 'nowplaying') showNowPlaying();
+        toast('Queued');
+      }); break;
+    case 'love': loveTrack(i, !row.loved); break;
+    case 'tags': Prefs.openTagEditor(i); break;
+    case 'more': tuneTrack(i, 'more', row); break;
+    case 'less': tuneTrack(i, 'less', row); break;
+    case 'moreartist':
+    case 'lessartist': {
+      const names = artistsOf(ids);
+      tuneArtist(names.length ? names : [row.artist],
+                 act === 'moreartist' ? 'more' : 'less');
+      break;
+    }
+    // filters act on the whole selection when there is one, so you can throw out
+    // a block of tracks in one go
+    case 'drop': dropTracks(ids, row); break;
+    case 'plremove': plexRemoveSelected(); break;
+    case 'pladd': if (S.plexLast) plexAdd(S.plexLast.key, ids); break;
+    case 'dropartist': dropArtists(artistsOf(ids)); break;
+    case 'artist': viewStep(`Show the artist ${row.artist || ''}`, () => {
+        S.facets.artist = new Set([row.artist]); return loadLibrary(true);
+      }); break;
+    case 'album': viewStep(`Show the album ${row.album || ''}`, () => {
+        S.facets.album = new Set([row.album]); return loadLibrary(true);
+      }); break;
+    case 'genre': {
+      const g = (row.genre || '').split(/[;,]/)[0].trim();
+      viewStep(`Show the genre ${g}`, () => {
+        S.facets.genre = new Set([g]); return loadLibrary(true);
+      });
+      break;
+    }
+    case 'why': showWhy(i, x, y); break;
+    case 'copy': copyText(`${row.artist} — ${row.title}`); break;
+    case 'reveal': jpost('/api/reveal', { i }).catch(err => toast(err.message, true)); break;
+    case 'locate': locateFile(i); break;
+    case 'delete': deleteTracks(ids); break;
+    // "Send to Folder", both scopes (P0 operator request #1). Appended here rather
+    // than interleaved above so this stays a clean, separately-mergeable addition.
+    case 'sendsel': sendToFolder(ids); break;
+    case 'sendmix':
+      if (!S.mix.length) { toast('Create a mix first', true); break; }
+      sendToFolder(S.mix);
+      break;
+  }
 }
 
 /* ------------------------------------------------------------------ wiring */
@@ -3673,16 +3778,7 @@ function bindEvents() {
   });
   $('colMenu').addEventListener('click', async e => {
     const li = e.target.closest('li[data-col]'); if (!li) return;
-    const c = li.dataset.col;
-    if (visCols.has(c)) { if (visCols.size > 2) visCols.delete(c); }
-    else visCols.add(c);
-    store.set('cols', [...visCols]);
-    // rows fetched while Track was off carry no track number: fetch them now
-    if (c === 'track' && visCols.has('track')) {
-      try { await fillTrackNos(S.rows); } catch (err) { /* the column shows blank */ }
-    }
-    renderHead();
-    renderRows(S.rows, { seed: S.seed });
+    await toggleCol(li.dataset.col);
     openColMenu(parseInt($('colMenu').style.left), parseInt($('colMenu').style.top));
   });
 
@@ -4194,7 +4290,7 @@ function bindEvents() {
     const star = e.target.closest('#ctxStars i');
     const li = e.target.closest('li[data-act]'); if (!li) return;
     if (li.classList.contains('off')) return;   // Undo / Redo with nothing to do
-    const { i, row, ids } = ctxOn;
+    const { i, row } = ctxOn;
     if (star) {
       const n = +star.dataset.s;
       rateTrack(i, n === (row.rating || 0) ? 0 : n);
@@ -4203,68 +4299,7 @@ function bindEvents() {
     }
     if (li.dataset.act === 'rate') return;      // only the stars inside act
     ctx.hidden = true;
-    const artistsOf = list => [...new Set(list.map(x => artistOf(x) || (x === i ? row.artist : ''))
-      .filter(Boolean))];
-    switch (li.dataset.act) {
-      case 'undo': History.undo(); break;
-      case 'redo': History.redo(); break;
-      case 'mix': doMix(i); break;
-      case 'blend': doBlend(ids); break;
-      case 'adventure': doAdventure(ids); break;
-      case 'play': Player.playTrack(i); break;
-      case 'playnext': queueStep(ids.length > 1 ? `Play ${ids.length} songs next` : `Play ${songLabel(i, row)} next`, () => {
-          Player.queueAdd(ids, { next: true });
-          if (S.view === 'nowplaying') showNowPlaying();
-          toast('Playing next');
-        }); break;
-      case 'queue': queueStep(ids.length > 1 ? `Queue ${ids.length} songs` : `Queue ${songLabel(i, row)}`, () => {
-          Player.queueAdd(ids);
-          if (S.view === 'nowplaying') showNowPlaying();
-          toast('Queued');
-        }); break;
-      case 'love': loveTrack(i, !row.loved); break;
-      case 'tags': Prefs.openTagEditor(i); break;
-      case 'more': tuneTrack(i, 'more', row); break;
-      case 'less': tuneTrack(i, 'less', row); break;
-      case 'moreartist':
-      case 'lessartist': {
-        const names = artistsOf(ids);
-        tuneArtist(names.length ? names : [row.artist],
-                   li.dataset.act === 'moreartist' ? 'more' : 'less');
-        break;
-      }
-      // filters act on the whole selection when there is one, so you can throw out
-      // a block of tracks in one go
-      case 'drop': dropTracks(ids, row); break;
-      case 'plremove': plexRemoveSelected(); break;
-      case 'pladd': if (S.plexLast) plexAdd(S.plexLast.key, ids); break;
-      case 'dropartist': dropArtists(artistsOf(ids)); break;
-      case 'artist': viewStep(`Show the artist ${row.artist || ''}`, () => {
-          S.facets.artist = new Set([row.artist]); return loadLibrary(true);
-        }); break;
-      case 'album': viewStep(`Show the album ${row.album || ''}`, () => {
-          S.facets.album = new Set([row.album]); return loadLibrary(true);
-        }); break;
-      case 'genre': {
-        const g = (row.genre || '').split(/[;,]/)[0].trim();
-        viewStep(`Show the genre ${g}`, () => {
-          S.facets.genre = new Set([g]); return loadLibrary(true);
-        });
-        break;
-      }
-      case 'why': showWhy(i, e.clientX, e.clientY); break;
-      case 'copy': copyText(`${row.artist} — ${row.title}`); break;
-      case 'reveal': jpost('/api/reveal', { i }).catch(err => toast(err.message, true)); break;
-      case 'locate': locateFile(i); break;
-      case 'delete': deleteTracks(ids); break;
-      // "Send to Folder", both scopes (P0 operator request #1). Appended here rather
-      // than interleaved above so this stays a clean, separately-mergeable addition.
-      case 'sendsel': sendToFolder(ids); break;
-      case 'sendmix':
-        if (!S.mix.length) { toast('Create a mix first', true); break; }
-        sendToFolder(S.mix);
-        break;
-    }
+    songAct(li.dataset.act, ctxOn, e.clientX, e.clientY);
   });
   // live filter chips: click a chip to undo that one filter, "Clear all" to drop them all
   const fb = $('fbChips');
@@ -4302,8 +4337,7 @@ function bindEvents() {
     else if ((e.ctrlKey || e.metaKey) && k === ',') { e.preventDefault(); Prefs.open(); }
     else if ((e.ctrlKey || e.metaKey) && k === 'a') {
       e.preventDefault();
-      S.rows.forEach(r => { if (r.i >= 0) S.sel.add(r.i); });
-      repaintRowState();
+      selectAllRows();
     }
     else if (e.key === '/') { e.preventDefault(); $('q').focus(); $('q').select(); }
     else if (e.key === ' ') { e.preventDefault(); Player.togglePlay(); }
@@ -4325,17 +4359,7 @@ function bindEvents() {
     else if (k === 'j') Player.toggleRadio();
     else if (k === 'e') Player.toggleEqPanel();
     else if (e.key === 'F2') { const i = firstSelected(); if (i != null) Prefs.openTagEditor(i); }
-    else if (e.key === 'Delete' && S.view === 'nowplaying') {
-      const ids = selectedIds();
-      if (ids.length) queueStep(ids.length > 1 ? `Remove ${ids.length} songs from the queue` : `Remove ${songLabel(ids[0])} from the queue`,
-        () => { Player.removeFromQueue(ids); showNowPlaying(); });
-    }
-    // Del in the mix view throws the selection out of the mix (undoable via the chips)
-    else if (e.key === 'Delete' && S.view === 'playlist' && S.plex) plexRemoveSelected();
-    else if (e.key === 'Delete' && S.view === 'mix') {
-      const ids = selectedIds();
-      if (ids.length) dropTracks(ids);
-    }
+    else if (e.key === 'Delete') removeSelectedHere();
     else if (e.key >= '0' && e.key <= '5' && !e.ctrlKey && !e.metaKey) {
       const i = firstSelected(); if (i != null) rateTrack(i, +e.key);
     }
@@ -4356,6 +4380,31 @@ function bindEvents() {
    Enter work it; Escape closes it. A right-click marks the item it landed on (ctxOn) and
    does not open it: opening is the menu's first item. */
 let closeSideMenu = () => {};
+
+/* A menu is a list of {label, fn, bold, off, pc, tip} and '-' for a line. The side
+   column's menus and the menu bar at the top of the window (menubar.js) are both drawn
+   from such a list by these two, so there is one menu system. The menu bar adds `keys`
+   (the keyboard shortcut, shown at the right), `check` (a tick) and `items` (a submenu). */
+/* What does not apply here is left out (`pc` items on a home-network browser, where the
+   thing they do happens at the PC), then no line first, last or twice running. */
+function menuShown(list, remote = REMOTE) {
+  list = list.filter(it => it && !(remote && it.pc));
+  const items = list.filter((it, k) => it !== '-' || (k > 0 && list[k - 1] !== '-'));
+  while (items[0] === '-') items.shift();
+  while (items[items.length - 1] === '-') items.pop();
+  return items;
+}
+function menuHtml(items, gutter) {
+  return items.map((it, k) => it === '-' ? '<li class="sep" role="separator"></li>'
+    : `<li data-k="${k}" role="${it.check === undefined ? 'menuitem' : 'menuitemcheckbox'}"`
+      + `${it.check === undefined ? '' : ` aria-checked="${!!it.check}"`}`
+      + `${it.items ? ' aria-haspopup="true"' : ''}${it.off ? ' aria-disabled="true"' : ''}`
+      + ` class="${it.off ? 'off' : ''}${it.pc ? ' pc-only' : ''}${it.items ? ' sub' : ''}"`
+      + `${it.tip ? ` title="${esc(it.tip)}"` : ''}>`
+      + `${gutter ? `<span class="ck">${it.check ? '✓' : ''}</span>` : ''}`
+      + `${it.bold ? `<b>${esc(it.label)}</b>` : `<span class="hlbl">${esc(it.label)}</span>`}`
+      + `${it.keys ? `<kbd>${esc(it.keys)}</kbd>` : ''}${it.items ? '<span class="arr">▸</span>' : ''}</li>`).join('');
+}
 
 function sideIds() {
   const rowsIn = j => (j.rows || []).filter(r => r.i >= 0).map(r => r.i);
@@ -4780,16 +4829,9 @@ function initSideMenus() {
   const openAt = (list, x, y, li, keys) => {
     closeSideMenu();
     $('ctx').hidden = true; $('colMenu').hidden = true;
-    // what does not apply here is left out, then no line first, last or twice running
-    list = list.filter(it => it && !(REMOTE && it.pc));
-    items = list.filter((it, k) => it !== '-' || (k > 0 && list[k - 1] !== '-'));
-    while (items[0] === '-') items.shift();
-    while (items[items.length - 1] === '-') items.pop();
+    items = menuShown(list);
     if (!items.length) return;
-    m.innerHTML = items.map((it, k) => it === '-' ? '<li class="sep" role="separator"></li>'
-      : `<li data-k="${k}" role="menuitem" class="${it.off ? 'off' : ''}${it.pc ? ' pc-only' : ''}"`
-        + `${it.tip ? ` title="${esc(it.tip)}"` : ''}>`
-        + `${it.bold ? `<b>${esc(it.label)}</b>` : `<span class="hlbl">${esc(it.label)}</span>`}</li>`).join('');
+    m.innerHTML = menuHtml(items);
     on = li; byKeys = keys;
     if (on) on.classList.add('ctxOn');
     placeFloating(m, x, y);

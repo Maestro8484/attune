@@ -528,6 +528,8 @@ def main():
                     raise
             if door is not None:
                 app.extensions["attune_door"] = door   # Preferences opens and closes it
+            # File, Exit in the menu bar closes the window the way its X does
+            app.extensions["attune_close"] = lambda: window.destroy()
             gate.real = app                     # publish last: readiness flips atomically
             gate.phase = "Ready"
         except SystemExit as e:

@@ -250,11 +250,21 @@
     let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
     let y = r.bottom + 8;
     if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    // An item in a menu-bar menu: beside the open menus, level with the item, so the
+    // popup never sits on the items under the one being read.
+    if (el.closest('.mbmenu')) {
+      const boxes = [...document.querySelectorAll('.mbmenu')].map(m => m.getBoundingClientRect());
+      const right = Math.max(...boxes.map(b => b.right)), left = Math.min(...boxes.map(b => b.left));
+      const side = right + 6 + w <= innerWidth - 8 ? right + 6 : left - 6 - w >= 8 ? left - 6 - w : null;
+      if (side != null) { x = side; y = Math.min(Math.max(8, r.top), innerHeight - h - 8); }
+    }
     pop.style.left = x + 'px'; pop.style.top = y + 'px';
   }
 
   document.addEventListener('mouseover', e => {
-    const hit = tipFor(e.target);
+    let hit = tipFor(e.target);
+    // a menu's name is quiet while a menu is open: its popup would cover the menu
+    if (hit && hit.el.matches('#menubar.menuopen > button')) hit = null;
     if (!hit || !hit.text) { if (cur) hide(); return; }
     if (cur === hit.el) return;
     hide(); cur = hit.el;

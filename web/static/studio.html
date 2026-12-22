@@ -12,6 +12,19 @@
 </head>
 <body>
 
+<!-- The menu bar (2026-12-21, TODO.md row 95): the row every Windows program has, File to
+     Help, over the top bar. Each menu drops a list of what the window already does;
+     menubar.js builds the lists when a menu opens. The underlined letter is the one Alt
+     opens it with. -->
+<nav id="menubar" role="menubar" aria-label="Menu bar">
+  <button type="button" role="menuitem" data-m="file" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="File: make a mix, save a list as a playlist, send it to Plex or a USB stick, export, exit (Alt+F)"><u>F</u>ile</button>
+  <button type="button" role="menuitem" data-m="edit" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="Edit: undo and redo, select, tags, stars, steer a mix, Preferences (Alt+E)"><u>E</u>dit</button>
+  <button type="button" role="menuitem" data-m="view" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="View: which list is on screen, its columns, and which parts of the window show (Alt+V)"><u>V</u>iew</button>
+  <button type="button" role="menuitem" data-m="controls" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="Controls: play, pause, next, previous, shuffle, repeat, Auto-DJ, Radio, volume (Alt+C)"><u>C</u>ontrols</button>
+  <button type="button" role="menuitem" data-m="tools" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="Tools: scan and repair the library, recipes, Plex, where things are kept (Alt+T)"><u>T</u>ools</button>
+  <button type="button" role="menuitem" data-m="help" aria-haspopup="true" aria-expanded="false" tabindex="-1" title="Help: Attune on the web, what is new, the log files, the version (Alt+H)"><u>H</u>elp</button>
+</nav>
+
 <header id="toolbar">
   <div class="brand"><span class="logo">◆</span> Attune <span class="sub">Studio</span></div>
 
@@ -1305,6 +1318,7 @@
 <script src="/static/smartlist.js"></script>
 <script src="/static/history.js"></script>
 <script src="/static/trace.js"></script>
+<script src="/static/menubar.js"></script>
 <script src="/static/boot.js"></script>
 <script src="/static/tips.js"></script>
 </body>

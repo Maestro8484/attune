@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (2026-12-21, a menu bar across the top)
+
+- **Attune now has the row of menus a Windows program has: File, Edit, View, Controls, Tools and Help, at the very top of the window.** Everything the window could already do is in it under the name you would look for: make and save a mix under File, undo, select, tags, stars and Preferences under Edit, what is on screen and which columns show under View, the player under Controls, the library, recipes, Plex and the Preferences pages under Tools. Nothing was taken away or moved; the buttons, the right-click menus and the keys all work as before. Click a name to open it and slide across the others, or use the keyboard: Alt goes to the row, Alt with a name's underlined letter opens that menu, the arrow keys move, Enter picks, Escape steps back. Each item shows its shortcut key where it has one, a tick where it is switched on, and hover help; an item that cannot be used right now is greyed and says why when you rest on it. Three things are new with it: File, Exit closes the window, and Help opens Attune's page and its list of versions in your browser. From a laptop on your home network the same row shows without the items that stay at the PC.
+
 ### Added (2026-12-21, an address you can type)
 
 - **Attune answers to `http://attune.local:8780` on your home network.** While Let other computers on my home network open Attune is on, the PC now also goes by the name attune.local, the way a smart plug or a network music player does, so there is no PC name or row of numbers to remember. Preferences, Home network shows it first, with the PC's own name and address after it as before. A phone or laptop that cannot find names ending in .local (some older Android phones) still gets in by the numbers. If two PCs in one house run Attune, the first one keeps the name and the second offers its own name only.
