@@ -80,6 +80,9 @@ def targets_in(text):
             yield m.group(1).strip(), line
 
 
+COUNT = {"links": 0, "web": 0}     # how many were looked at, so "none broken" has its number
+
+
 def check_file(path, root, anchors_cache, do_http):
     text = open(path, encoding="utf-8", errors="replace").read()
     anchors = {slug(h) for h in HEADING.findall(COMMENT.sub("", FENCE.sub("", text)))}
@@ -89,8 +92,10 @@ def check_file(path, root, anchors_cache, do_http):
     for target, line in targets_in(text):
         if target.startswith(("mailto:", "tel:", "data:")):
             continue
+        COUNT["links"] += 1
         if target.startswith(("http://", "https://", "//")):
             if do_http:
+                COUNT["web"] += 1
                 problems.extend(_check_http(target, path, line))
             continue
         if target.startswith("#"):
@@ -151,10 +156,13 @@ def main(argv=None):
     files = list(markdown_files(root))
     anchors_cache = {}
     problems = []
+    COUNT["links"] = COUNT["web"] = 0
     for path in files:
         problems.extend(check_file(path, root, anchors_cache, args.http))
 
-    print("check_links: %d markdown files under %s" % (len(files), root))
+    print("check_links: %d links in %d markdown files under %s (%s)" % (
+        COUNT["links"], len(files), root,
+        "%d web links asked" % COUNT["web"] if args.http else "web links not asked, pass --http"))
     if not problems:
         print("check_links: OK, every link resolves")
         return 0

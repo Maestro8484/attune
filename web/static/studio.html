@@ -19,14 +19,14 @@
     <span class="ico">✦</span> Create Mix
   </button>
 
-  <button id="btnGenius" class="genius" title="One click: pick a track you love, mix a journey, press play (Ctrl+G)">
+  <button id="btnGenius" class="genius" title="One click, nothing to select: Genius picks the song itself (a loved or 4-star one when you have any), makes a mix from it and starts playing (Ctrl+G)">
     <span class="ico">✦</span> Genius
   </button>
 
   <!-- Undo and Redo for every change to a mix, the queue, a rating, love or tags
        (2026-10-01). Their hover text names the step they would undo. -->
-  <button id="btnUndo" class="iconbtn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
-  <button id="btnRedo" class="iconbtn" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+  <button id="btnUndo" class="iconbtn" title="Undo (Ctrl+Z)" disabled>↶<span class="tlbl"> Undo</span></button>
+  <button id="btnRedo" class="iconbtn" title="Redo (Ctrl+Y)" disabled>↷<span class="tlbl"> Redo</span></button>
 
   <select id="recipeSel" title="Recipe — apply a saved preset to the mix dials below">
     <option value="">Dials (manual)</option>
@@ -240,13 +240,13 @@
 <div id="exportPanel" class="popover" hidden>
   <div class="poptitle">Export <span id="exportCount" class="pill">0 tracks</span></div>
   <label class="row"><span class="k">Name</span>
-    <input id="plName" type="text" placeholder="Attune mix"></label>
+    <input id="plName" type="text" placeholder="Blank: the name pattern in Preferences"></label>
   <!-- Labels stay generic; the real roots come from the server at runtime (they live in
        .env, which is gitignored). Never hardcode a machine/share name in tracked source. -->
   <label class="row"><span class="k">Path style</span>
     <select id="flavor">
-      <option value="unc">UNC share — other LAN players</option>
-      <option value="local">Local drive — this PC</option>
+      <option value="unc">Network share - other devices on your home network</option>
+      <option value="local">This PC (a local drive)</option>
       <option value="plex">Plex server path</option>
     </select></label>
   <div id="flavorRoot" class="hint"></div>
@@ -801,6 +801,7 @@
           <button data-tab="analysis">Analysis</button>
           <button data-tab="appearance">Appearance</button>
           <button data-tab="network">Home network</button>
+          <button data-tab="places">Where things are kept</button>
           <button data-tab="advanced">Advanced</button>
         </div>
         <div class="prefPages">
@@ -808,11 +809,13 @@
             <div class="prefrow"><span class="k">Music folders</span>
               <div class="v">
                 <div class="folderlist" id="libFolders"></div>
-                <div class="btnrow"><button id="libBrowse">📁 Browse…</button>
+                <div class="btnrow"><button id="libBrowse">📁 Browse...</button>
                   <button id="addFolder">+ Add another</button>
                   <button id="btnRescan" class="primary">⟳ Rescan library</button></div>
-                <span class="hint">Folders scanned for new/changed music. The scan is
-                  incremental — unchanged tracks are skipped.</span>
+                <span class="hint">Attune looks in these folders for your music. A rescan
+                  reads only the songs that are new or have changed, so it is quick after
+                  the first one.</span>
+                <div class="placelines" data-places="music-"></div>
               </div></div>
             <div class="prefrow"><span class="k">Folders to skip</span>
               <div class="v">
@@ -825,12 +828,12 @@
               </div></div>
             <div class="prefrow"><span class="k">On launch</span>
               <div class="v"><label class="chk"><input type="checkbox" id="prefScanLaunch">
-                Scan library folders when the app starts</label></div></div>
+                Look for new music every time Attune starts</label></div></div>
             <div class="prefrow"><span class="k">Live watch</span>
               <div class="v"><label class="chk"><input type="checkbox" id="prefWatch">
-                Watch library folders — analyze new music automatically</label>
-                <span class="hint">New/changed audio in your library folders triggers an
-                  incremental scan (20 s quiet period).</span></div></div>
+                Watch the music folders and add new music by itself</label>
+                <span class="hint">While Attune is open, a new or changed song is picked
+                  up once its folder has been quiet for 20 seconds.</span></div></div>
             <!-- Shown only when there is something to do: a library made by an earlier
                  version of Attune, or one whose fingerprinting was stopped part way.
                  prefs.js paintFingerprints() fills it from /api/fingerprints/state. -->
@@ -865,8 +868,11 @@
                 <div class="rowfield"><input type="text" id="prefPlaylistDir"
                   placeholder="e.g. D:\Playlists" style="flex:1">
                   <button id="prefPlaylistDirBrowse">📁 Browse...</button></div>
-                <span class="hint">Shown in the Playlists tree; the only folder Attune
-                  writes playlists into. Needs restart.</span></div></div>
+                <div class="placeline" data-place="playlists" data-lead="In use now"></div>
+                <span class="hint">Every playlist you save goes into this folder, and the
+                  Playlists list on the left shows what is in it. It is the only folder
+                  Attune saves playlists into. A change here takes effect the next time
+                  Attune starts.</span></div></div>
             <div class="prefrow"><span class="k">Name pattern</span>
               <div class="v">
                 <input type="text" id="prefNameTemplate" placeholder="like-{seed}">
@@ -882,30 +888,31 @@
               <div class="v">
                 <select id="prefFlavor">
                   <option value="local">This PC (a local drive)</option>
-                  <option value="unc">Network share - other devices on your LAN</option>
+                  <option value="unc">Network share - other devices on your home network</option>
                   <option value="plex">Plex server path</option>
                 </select>
-                <span class="hint">Which of the three folders below a playlist's paths
-                  use. Only one is ever needed - the other two are greyed out.</span></div></div>
+                <span class="hint">A playlist file lists where each song is. This picks
+                  how it spells that, to suit whatever will play it. This PC writes each
+                  song's location as the library holds it. The other two start from This
+                  PC path below and swap it for their own folder.</span></div></div>
             <div class="prefrow sub"><span class="k">This PC path</span>
               <div class="v"><input type="text" id="prefLocalRoot" placeholder="e.g. D:\Music">
-                <span class="hint">The folder your music sits under, spelled the way the
-                  library stores it. Never guessed: left blank, this path style falls back
-                  to local paths and says so.</span>
-                <span class="hint warn" id="envLocalRoot" hidden></span>
-                <span class="hint flavorReason">Only used when "how paths are written"
-                  above is set to This PC.</span></div></div>
+                <span class="hint">The folder your music sits under, as this PC sees it.
+                  Needed for Network share and Plex server path, and for sending to Plex.
+                  Left blank, those keep this PC's own paths and say so when they
+                  save.</span>
+                <span class="hint warn" id="envLocalRoot" hidden></span></div></div>
             <div class="prefrow sub"><span class="k">Network share path</span>
               <div class="v"><input type="text" id="prefUncRoot" placeholder="e.g. \\NAS\Music">
-                <span class="hint">Network path for playlists played on other devices on
-                  the LAN. Never guessed - leave blank and this path style falls back to
-                  local paths until set.</span>
+                <span class="hint">The same folder as other devices on your home network
+                  reach it. Attune never guesses this one: left blank, playlists are
+                  written with this PC's own paths until you fill it in.</span>
                 <span class="hint warn" id="envUncRoot" hidden></span>
                 <span class="hint flavorReason">Only used when "how paths are written"
                   above is set to Network share.</span></div></div>
             <div class="prefrow sub"><span class="k">Plex server path</span>
               <div class="v"><input type="text" id="prefPlexRoot" placeholder="e.g. /music">
-                <span class="hint">Path prefix as your Plex server sees the library.</span>
+                <span class="hint">The same folder as your Plex server sees it.</span>
                 <span class="hint warn" id="envPlexRoot" hidden></span>
                 <span class="hint flavorReason">For playlist files, only used when "how
                   paths are written" above is set to Plex server path. Sending to Plex
@@ -915,8 +922,9 @@
                   <option value="flat">Flat - plays in mix order</option>
                   <option value="tree">Folders - Artist / Album</option>
                 </select>
-                <span class="hint">Starting layout for "Copy to folder / USB" in the
-                  export panel. You can still change it for one copy.</span></div></div>
+                <span class="hint">How "Copy to folder / USB" in the export box lays the
+                  songs out to begin with. You can still change it for one copy. The
+                  copy itself goes to the folder or drive you pick there each time.</span></div></div>
           </div>
           <div class="tabpage" data-page="plex" hidden>
             <div class="prefrow"><span class="k">Server address</span>
@@ -954,8 +962,9 @@
                   <div class="rowfield"><input type="text" id="prefSyncFolder"
                     placeholder="The folder of mp3s to mirror..." style="flex:1" readonly>
                     <button id="syncFolderBrowse" type="button">📁 Browse...</button></div>
+                  <div class="placeline" data-place="plex-mirror" data-lead="Saved"></div>
                   <span class="hint">A folder of songs Attune keeps matched onto one Plex
-                    playlist - a car-USB roster, say.</span></div></div>
+                    playlist: the songs on a car USB stick, say.</span></div></div>
               <div class="prefrow sub"><span class="k">Mirror name</span>
                 <div class="v"><input type="text" id="prefSyncTitle"
                   placeholder="DrivingTunesUSB ({date})">
@@ -999,11 +1008,12 @@
                        it up properly needs an ear test (LAW 1). POST /api/settings
                        refuses the value too, so a script cannot set what this no longer
                        offers. -->
-                </select><span class="hint">Needs restart.</span>
+                </select><span class="hint">What picks the songs for a mix. A change
+                  takes effect the next time Attune starts.</span>
                 <span class="hint" id="prefEngineWhat" style="display:block;margin-top:6px;max-width:64ch">MusicIP Mixer is an older playlist program (2005 to 2010). If you still have it, Attune can ask it to pick the songs and show its list in this window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then choose MusicIP here. Without MusicIP nothing is missing: Attune picks with its own engine.</span></div></div>
             <div class="prefrow"><span class="k">Default recipe</span>
               <div class="v"><select id="prefDefaultRecipe">
-                  <option value="">- engine defaults -</option>
+                  <option value="">- none: the standard mix -</option>
                 </select>
                 <span class="hint">Applied automatically by Genius, and preselected when
                   you start a new mix.</span></div></div>
@@ -1012,38 +1022,47 @@
             <div class="prefrow"><span class="k">Crossfade</span>
               <div class="v"><label class="chk"><input type="range" id="prefXfade" min="0" max="10"
                 step="0.5" style="flex:1"> <em id="prefXfadeV">0s</em></label>
-                <span class="hint">Seconds of overlap between tracks. 0 = start the next track
-                  the instant the current one ends (preloaded).</span></div></div>
-            <div class="prefrow"><span class="k">ReplayGain</span>
+                <span class="hint">How many seconds one song fades into the next. At 0
+                  the next song starts the moment the current one ends. Changes at once,
+                  without Save.</span></div></div>
+            <div class="prefrow"><span class="k">Even volume</span>
               <div class="v"><label class="chk"><input type="checkbox" id="prefRg">
-                Level track volume from ReplayGain tags</label>
-                <span class="hint">Uses gain values already written in your files' tags;
-                  tracks without tags play unchanged.</span></div></div>
+                Play every song at about the same loudness</label>
+                <span class="hint">Uses the loudness figure (ReplayGain) already written in
+                  your song files. A song without one plays as it is. Changes at once,
+                  without Save.</span></div></div>
             <div class="prefrow"><span class="k">Play counting</span>
-              <div class="v"><span class="hint">A play is counted at 50% listened (or 4 minutes,
-                whichever comes first) — the scrobble standard.</span></div></div>
+              <div class="v"><span class="hint">A song counts as played once you have
+                heard half of it, or 4 minutes of it, whichever comes first. Play counts
+                are kept in the library file.</span></div></div>
           </div>
           <div class="tabpage" data-page="analysis" hidden>
-            <div class="prefrow"><span class="k">ffmpeg</span>
+            <div class="prefrow"><span class="k">Audio reader (ffmpeg)</span>
               <div class="v"><span class="hint" id="prefFfmpegStatus">—</span>
                 <span class="hint">Needed to read some audio formats, like the ones
                   iTunes creates. Attune bundles its own copy; this shows whether one was
                   found.</span></div></div>
-            <div class="prefrow"><span class="k">Analyze engine</span>
+            <div class="prefrow"><span class="k">Sound model</span>
+              <div class="v"><div class="placeline" data-place="program" data-lead="Kept with the program"></div>
+                <span class="hint">What Attune listens to your music with. It comes with
+                  the program and is replaced by each update.</span></div></div>
+            <div class="prefrow"><span class="k">Analysis tools</span>
               <div class="v">
                 <details class="mlfold">
-                  <summary>Advanced: use a separate Python for analysis</summary>
+                  <summary>For developers: use a separate Python for analysis</summary>
                   <input type="text" id="prefMlPython"
                     placeholder="...\.venv-ml\Scripts\python.exe" style="margin-top:6px">
-                  <span class="hint">Optional. Points at a heavy analyze venv (librosa +
-                    torch) for the reference encoder. Empty = Rescan analyzes audio
-                    torch-free with the built-in ONNX encoder, under Attune's own Python —
-                    no second environment.</span>
+                  <span class="hint">Leave this empty unless you build Attune yourself.
+                    Empty, a scan uses the tools Attune carries, and nothing else needs
+                    installing. Filled in, it is the python.exe of a separate set of
+                    analysis tools (librosa and torch) to use instead.</span>
                 </details></div></div>
           </div>
           <div class="tabpage" data-page="appearance" hidden>
             <div class="prefrow"><span class="k">Theme</span>
-              <div class="v"><div class="themegrid" id="themeGrid"></div></div></div>
+              <div class="v"><div class="themegrid" id="themeGrid"></div>
+                <span class="hint">Changes as you click. Press Save to keep it for next
+                  time; Cancel does not change it back.</span></div></div>
             <!-- The display's colour, on its own, because the display is the one part
                  that is meant to look like hardware. Four classic display colours: green
                  phosphor, amber phosphor, the blue-green of a hi-fi deck's vacuum
@@ -1079,20 +1098,48 @@
             <div class="prefrow"><span class="k">Address</span>
               <div class="v"><div id="lanAddr" class="hint"></div></div></div>
           </div>
+          <!-- Where things are kept (TODO.md row 90, web/places.py). Joe 2026-12-21:
+               "the locations of different playlists and where things are stored ... needs
+               to be made clear". prefs.js paintPlaces() fills #placesList from
+               GET /api/places; every row has its real path and an Open button. -->
+          <div class="tabpage" data-page="places" hidden>
+            <span class="hint">Every folder and file Attune keeps something in, on this
+              PC, as it is right now. Open shows it in File Explorer.</span>
+            <div id="placesList"></div>
+            <div class="placehead">Not kept in one place</div>
+            <div class="prefrow"><span class="k">Copy to folder / USB</span>
+              <div class="v"><span class="hint">Goes to the folder or drive you pick in the
+                export box, each time you copy.</span></div></div>
+            <div class="prefrow"><span class="k">Sent to Plex</span>
+              <div class="v"><span class="hint">A playlist sent to Plex lives on your Plex
+                server, not on this PC. The On Plex list on the left shows them.</span></div></div>
+          </div>
           <div class="tabpage" data-page="advanced" hidden>
-            <div class="prefrow"><span class="k">Database</span>
-              <div class="v"><input type="text" id="prefDb" placeholder="path\to\mixer.db">
-                <span class="hint">The analyzed library. Needs restart.</span></div></div>
-            <div class="prefrow"><span class="k">MusicIP URL</span>
+            <div class="prefrow"><span class="k">Library file</span>
+              <div class="v"><input type="text" id="prefDb" placeholder="e.g. D:\Attune\mixer.db">
+                <div class="placeline" data-place="library" data-lead="In use now"></div>
+                <span class="hint">The one file holding what Attune knows about your
+                  music: each song's details and sound fingerprint, your stars, hearts
+                  and play counts, your auto-playlists and recipes. A change here takes
+                  effect the next time Attune starts.</span></div></div>
+            <div class="prefrow"><span class="k">MusicIP address</span>
               <div class="v"><input type="text" id="prefMipUrl"
-                placeholder="http://localhost:10002"><span class="hint">Needs restart.</span></div></div>
+                placeholder="http://localhost:10002"><span class="hint">Where Attune looks
+                  for MusicIP Mixer when Mixing is set to use it. A change here takes
+                  effect the next time Attune starts.</span></div></div>
             <div class="prefrow"><span class="k">Settings file</span>
-              <div class="v"><span class="hint" id="prefsPathAdvanced"></span></div></div>
-            <div class="prefrow"><span class="k">Logs</span>
+              <div class="v"><div class="placeline" data-place="settings"></div>
+                <span class="hint">Every choice on these pages. It holds your Plex key, so
+                  do not share it.</span></div></div>
+            <div class="prefrow"><span class="k">Log files</span>
+              <div class="v"><div class="placeline" data-place="logs"></div>
+                <div class="btnrow">
+                  <button id="prefDiagOpen" type="button" title="Read the log files inside the window">Read them here</button></div>
+                <span class="hint">What a scan said while it ran, for when one stops or
+                  skips songs.</span></div></div>
+            <div class="prefrow"><span class="k">Everything else</span>
               <div class="v"><div class="btnrow">
-                  <button id="prefLogsOpen" type="button">Show log files</button>
-                  <button id="prefDiagOpen" type="button" title="Read the log files inside the window">Open Diagnostics</button></div>
-                <span class="hint" id="prefLogsInfo"></span></div></div>
+                  <button id="prefPlacesGo" type="button">Where things are kept</button></div></div></div>
           </div>
         </div>
       </div>

@@ -157,7 +157,16 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
    shrinks down to a 96px floor before anything can be pushed off the right edge.
    Measured at 1024x700 the row overflowed by 188px and pushed the search plus all
    three icon buttons (rail / mini / preferences) off-screen and unclickable. */
-#toolbar > *:not(.search) { flex-shrink:0; }
+#toolbar > *:not(.search):not(#fromPill):not(#filterPill) { flex-shrink:0; }
+/* The two pills give way too, after the search box, cut short with "..."; their hover
+   text says them whole. At 1024 wide the row was still 150px too long and Preferences
+   sat past the right edge (2026-12-21), so the pills and the words below make room.
+   The search box's far larger shrink factor makes it give first, down to its floor. */
+#fromPill, #filterPill { flex:0 1 auto; min-width:44px; overflow:hidden; text-overflow:ellipsis; }
+#toolbar > .search { flex-shrink:1000; }
+#filterPill { display:inline-flex; align-items:center; }
+#filterPillText { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+#filterPill b { flex:none; }
 .search { display:flex; align-items:center; gap:6px; background:var(--panel);
   border:1px solid var(--line); border-radius:7px; padding:0 8px;
   flex:0 1 auto; min-width:96px; }
@@ -169,7 +178,9 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
   #toolbar { gap:5px; padding:8px 8px; }
   #toolbar button { padding:6px 8px; }
   #toolbar button.iconbtn { padding:6px 7px; }
-  #recipeSel { max-width:132px; }
+  #recipeSel { max-width:116px; }
+  /* words that have a glyph or hover text to stand in for them */
+  .brand .sub, #toolbar .tlbl { display:none; }
 }
 .search input:focus, .field input:focus { outline:none; }
 .search:focus-within { border-color:var(--accent); }
@@ -203,6 +214,12 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
    2026-09-22). The hidden attribute means hidden, everywhere, so say it once. */
 [hidden] { display:none !important; }
 #optionsPanel { left:300px; } #exportPanel { left:440px; }
+/* A popover is a scrolling column, and a flex column squeezes its children to fit before
+   it scrolls. A message that grew after a save was squeezed back to one line and drawn
+   over the heading below it (seen 2026-12-21 in the export box). Nothing in a popover
+   shrinks; the popover scrolls instead. A long folder path wraps rather than running off. */
+.popover > * { flex-shrink:0; }
+#exportDir, #flavorRoot { overflow-wrap:anywhere; }
 .poptitle { font-weight:600; display:flex; justify-content:space-between; align-items:center; }
 .pill { background:var(--panel2); border:1px solid var(--line); border-radius:99px;
   padding:1px 8px; font-size:11px; color:var(--muted); }
@@ -754,7 +771,13 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
 /* ---------- Preferences: eight sections, left nav + right fields.
    This lives INSIDE .modalBody as its one child, so no other modal
    (tag editor, first-run wizard, folder picker) is affected by the wider layout. */
-#prefsWrap .modal { width:840px; }
+#prefsWrap .modal { width:840px; height:640px; }
+/* One size for every page, and only the page scrolls (2026-12-21). The window used to
+   take each page's own height and re-centre, so the list of pages moved under the
+   pointer: a click meant for the next page down landed two pages away. */
+#prefsWrap .modalBody { flex:1; min-height:0; overflow:hidden; }
+#prefsWrap .prefsSplit { flex:1; min-height:0; align-items:stretch; }
+#prefsWrap .prefPages { overflow:auto; padding-right:8px; }
 .prefsSplit { display:flex; align-items:flex-start; gap:0; min-width:0; }
 .prefNav { display:flex; flex-direction:column; gap:2px; width:172px; flex:0 0 auto;
   border-right:1px solid var(--line); padding-right:10px; margin-right:16px; }
@@ -786,6 +809,27 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
 .rowfield input { flex:1; min-width:0; }
 .rowfield button { background:var(--panel2); border:1px solid var(--line);
   border-radius:6px; cursor:pointer; padding:5px 10px; white-space:nowrap; }
+/* Where things are kept (TODO.md row 90, prefs.js paintPlaces): a real path written out
+   whole, with the button that opens it beside it. The path wraps instead of clipping,
+   so a long one is never cut short, and it can be selected and copied. */
+.placeline { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.placeline[hidden], .placelines[hidden] { display:none; }
+.placelines { display:flex; flex-direction:column; gap:5px; }
+.placerow { display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px; min-width:0; }
+.placelead { color:var(--muted); font-size:11px; flex:0 0 100%; }
+.placepath { flex:1 1 0; min-width:0; font-family:Consolas,"Lucida Console",ui-monospace,monospace;
+  font-size:11.5px; font-weight:400; color:var(--fg); background:var(--panel2); border:1px solid var(--line);
+  border-radius:6px; padding:4px 7px; overflow-wrap:anywhere; user-select:text; cursor:text; }
+.placepath.none { font-family:inherit; color:var(--warn); }
+.placeopen { flex:0 0 auto; background:var(--panel2); border:1px solid var(--line);
+  border-radius:6px; cursor:pointer; padding:5px 10px; white-space:nowrap; }
+.placeopen:hover { filter:brightness(1.12); }
+.placehead { color:var(--fg); font-weight:600; font-size:12.5px; margin-top:8px;
+  padding-bottom:4px; border-bottom:1px solid var(--line); }
+#placesList { display:flex; flex-direction:column; gap:10px; }
+#placesList .placehead:first-child { margin-top:0; }
+.placego { background:none; border:0; padding:0; color:var(--accent); cursor:pointer;
+  font-size:11px; text-decoration:underline; }
 /* Analysis section's ML python field: folded shut by default (CONTRACT §I), since it is
    the one setting here almost nobody needs to touch. */
 .mlfold summary { cursor:pointer; color:var(--muted); font-size:12px; }

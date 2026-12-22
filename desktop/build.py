@@ -110,6 +110,7 @@ GUI_DATA = [
     ("web/plexsyncjob.py",     "attune/web"),
     ("web/plexlists.py",       "attune/web"),   # Plex playlists edited in the window, 2026-12-18
     ("web/lanaccess.py",       "attune/web"),   # who may do what, and the home-network door, 2026-12-20
+    ("web/places.py",          "attune/web"),   # where things are kept, and Open folder, 2026-12-21
     ("src/config.py",          "attune/src"),
     # the Studio front-end: studio.html loads all five scripts + the stylesheet
     ("web/static/studio.html", "attune/web/static"),
