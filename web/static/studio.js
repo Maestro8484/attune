@@ -3017,7 +3017,9 @@ async function exportSaveDir() {
     const j = await jpost('/api/export/m3u_dir', body);
     const note = fallbackNote(j.fallback);
     $('exportMsg').className = note ? 'msg warn' : 'msg ok';
-    $('exportMsg').textContent = `Wrote ${j.count} tracks → ${j.name}` + (note ? `. ${note}` : '');
+    // A playlist of that name was already there: say where the old one went.
+    const kept = j.kept ? `. The playlist that had this name is kept in ${j.kept}` : '';
+    $('exportMsg').textContent = `Wrote ${j.count} tracks → ${j.name}${kept}` + (note ? `. ${note}` : '');
     await loadPlaylists();
     // Open what was just saved, as Save as new does (saveNew), so both save buttons end
     // in the same place: the list on screen IS that playlist from now on. Before
@@ -4559,7 +4561,8 @@ function sideMenuFor(li) {
             S.playlist = j.rel; $('viewLabel').textContent = j.rel;
           }
           await loadPlaylists();
-          if (S.view === 'playlist' && !S.plex && S.playlist === j.rel) showPlaylist(j.rel);
+          // read again only when nothing is waiting to be saved: reading drops a new order
+          if (S.view === 'playlist' && !S.plex && S.playlist === j.rel && !S.plDirty) showPlaylist(j.rel);
           toast(`Renamed to "${j.name}"`);
         } },
       { label: 'Open location', pc: true, fn: () => sideOpenLocation('playlist', name) },

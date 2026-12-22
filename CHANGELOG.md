@@ -9,7 +9,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (2026-12-21, a right-click menu on everything in the side column)
 
-- **Right-click anything in the left column and get what you can do with it.** A saved playlist, an auto-playlist, a collection, a Plex playlist, a folder, a smart view, each heading and the items at the top each open a menu that fits: Open, Play, Play next, Add to queue, Rename, Duplicate, Edit rules, Open location, Remove and the like. Play and Add to queue on a folder take the songs of its subfolders too, so an artist's folder plays the artist. The Menu key and Shift+F10 open the same menu on the item last clicked. A saved playlist can now be renamed or deleted from its menu; a deleted one is kept as a copy in playlist-backups first.
+- **Right-click anything in the left column and get what you can do with it.** A saved playlist, an auto-playlist, a collection, a Plex playlist, a folder, a smart view, each heading and the items at the top each open a menu that fits: Open, Play, Play next, Add to queue, Rename, Duplicate, Edit rules, Open location, Remove and the like. Play and Add to queue on a folder take the songs of its subfolders too, so an artist's folder plays the artist (the first 500 songs of a bigger folder). The Menu key and Shift+F10 open the same menu on the item last clicked. A saved playlist can now be renamed or deleted from its menu; a deleted one is kept as a copy in playlist-backups first.
 
 ### Added (2026-12-21, a library you scanned is never thrown away by an update)
 
@@ -22,6 +22,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Save to playlist folder now opens the playlist it saved, as Save as new already did, and the Genius button's hover text says Genius picks the song itself.**
 - **The Preferences button stays on screen in a window 1024 wide; the top bar drops the Undo and Redo words and shortens its two labels to make room.**
 
+### Fixed (2026-12-21, a playlist saved over another of the same name)
+
+- **Save to playlist folder keeps the playlist it writes over.** Saving under a name that was already taken replaced the old playlist with nothing kept. The old one now goes into playlist-backups first, and the window says where it is.
+- **Only playlists are opened from the playlist folder.** Another file in that folder could be asked for by name, and its lines came back, also to a computer on your home network. Anything that isn't a playlist file is refused now.
+
 ### Fixed (2026-12-20, getting a mix into Plex for the first time)
 
 - **A Plex server on Windows finds your songs.** Attune finds each song on Plex by where its file is, and it always wrote that path with forward slashes, while a Plex server on Windows keeps its paths with backslashes. Not one song matched, so every mix sent to Plex came back with nothing found and every song in an On Plex playlist showed greyed. Paths are now compared whatever their slashes, and whatever their capital letters, so one letter of difference between the two spellings of a folder no longer loses a song. On the reference library (Plex on a NAS) 2,000 songs picked at random matched 1,998 where they matched 1,997 before, and the On Plex playlists show exactly the same songs as before.
@@ -30,8 +35,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (2026-12-20, Attune from a laptop on your home network)
 
-- **Attune opens in a web browser on another computer in your house.** Preferences has a new Home network page: tick **Let other computers on my home network open Attune**, press Save, and it opens at once and shows the address to type on the laptop. No code and no password, the way a home media server works. The laptop makes, steers and saves mixes, edits playlists (Plex ones too), sends to Plex and changes stars, tags and cover art; the music plays on the laptop. Preferences, scans, Copy to USB and the Plex folder mirror stay at the PC.
-- **Off in every copy until its owner turns it on.** Only computers on the home network get an answer, never the internet, and a page from another web site cannot change anything through it.
+- **Attune opens in a web browser on another computer in your house.** Preferences has a new Home network page: tick **Let other computers on my home network open Attune**, press Save, and it opens at once and shows the address to type on the laptop. No code and no password, the way a home media server works. The laptop makes, steers and saves mixes, edits playlists (Plex ones too), sends to Plex and changes stars, tags and cover art; the music plays on the laptop. Preferences, scans, repairing the library, removing songs, renaming or deleting a saved playlist file, opening a folder, Copy to USB and the Plex folder mirror stay at the PC.
+- **Off in every copy until its owner turns it on.** Only computers on the home network get an answer, never the internet, and a page from another web site cannot change anything through it. On a network that isn't your home, untick it.
 
 ## [0.2.5] - 2026-12-20
 

@@ -108,8 +108,9 @@ home network address (10.x, 172.16 to 31.x, 192.168.x) are answered at all, a pa
 other web site can neither change anything nor reach Attune by another site's name, and
 saving turns it on or off at once. A computer on the home network can make and save
 playlists, send to Plex and change stars, tags and cover art. Like the window, it sees each
-song's file path and the playlist folder's path. It never gets the rest of your settings
-(library folders, the Plex address, where ffmpeg lives), the folder browser, scans, Copy to
+song's file path, the playlist folder's path, and your music folder as this PC, the network
+and Plex spell it. It never gets the rest of your settings (the Plex address, where ffmpeg
+lives), the folder browser, scans, Copy to
 USB, the Plex folder mirror, or any way to change your settings or reach your Plex key. The
 connection inside the house is plain, unencrypted HTTP. Don't expose it to the internet. The rules are in `web/lanaccess.py`, and
 `tests/test_lan_access.py` walks every route to hold them.

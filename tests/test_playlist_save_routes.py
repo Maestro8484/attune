@@ -169,3 +169,39 @@ def test_save_keeps_the_file_as_it_stood_once_a_day(env):
     assert j2["ok"] and j2["kept"] is None
     assert open(j["kept"], encoding="utf-8").read() == theirs
     assert _songs_in(target) == [_song(2), _song(1)]
+
+
+def test_the_export_panel_keeps_the_playlist_it_writes_over(env):
+    """Save to playlist folder writes over a playlist of the same name, so the old one is
+    kept every time, not once a day (Fable read of 0.2.6, 2026-12-21)."""
+    client, pl = env
+    first = _save(client, ids=[1, 2, 3], name="Same name").get_json()
+    assert first["ok"] and first["kept"] is None       # nothing was there to keep
+    r = _save(client, ids=[4], name="Same name")
+    assert r.status_code == 200, r.get_json()
+    assert _songs_in(pl / _pl("Same name")) == [_song(4)]
+    assert _songs_in(r.get_json()["kept"]) == [_song(1), _song(2), _song(3)]
+
+
+def test_no_copy_no_write_from_the_export_panel(env, monkeypatch):
+    client, pl = env
+    _save(client, ids=[1, 2], name="Hold on")
+    import shutil
+
+    def full_disk(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(shutil, "copyfile", full_disk)
+    assert _save(client, ids=[4], name="Hold on").status_code == 500
+    assert _songs_in(pl / _pl("Hold on")) == [_song(1), _song(2)]
+
+
+def test_only_a_playlist_file_is_read_out(env):
+    """GET /api/playlist answers a home-network browser, and gives back the lines it does
+    not know. A text file in the playlist folder is not a playlist."""
+    client, pl = env
+    (pl / "notes.txt").write_text("private line", encoding="utf-8")
+    r = client.get("/api/playlist?name=notes.txt")
+    assert r.status_code == 400 and "private line" not in r.get_data(as_text=True)
+    _save(client, ids=[6, 7], name="Still opens")
+    r = client.get("/api/playlist?name=" + _pl("Still opens"))
+    assert r.status_code == 200 and len(r.get_json()["rows"]) == 2

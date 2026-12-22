@@ -1036,10 +1036,9 @@ def register(app, ctx):
         if not playlist_dir:
             return jsonify(error="no playlist folder configured"), 400
         try:
-            root = os.path.realpath(playlist_dir)
-            full = os.path.realpath(os.path.join(root, name.replace("/", os.sep)))
-            if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
-                raise ValueError("not a playlist in the configured folder")
+            # Only a playlist file: a home-network browser may call this, and any other
+            # file's lines would come back to it in `missing`.
+            full = _own_playlist(name)[1]
             ids, missing = _read_playlist(full, lib)
         except ValueError as e:
             return jsonify(error=str(e)), 400
@@ -1119,7 +1118,8 @@ def register(app, ctx):
         # way GET /api/playlist resolves it so it can only ever be a file that route could
         # have shown. `new` refuses to write over a file that already exists: a person
         # typing a name for a new playlist must never lose an old one of the same name.
-        # Neither flag set is the export panel's old behaviour, unchanged.
+        # Neither flag set is the export panel: it writes over a playlist of that name, and
+        # keeps the old file in playlist-backups first (below).
         replace = body.get("replace")
         if replace:
             try:
@@ -1155,16 +1155,19 @@ def register(app, ctx):
                          f"{oneline(m.get('title') or os.path.basename(p))}")
             lines.append(out)
         kept = None
-        if replace:
+        if replace or os.path.isfile(dest):
             # The file about to be written over may be one another program made, and this
             # writes every path in Attune's own style and drops any line it does not know.
             # So the file as it stood is kept first, once a day per playlist, in
-            # playlist-backups beside Attune's settings. No copy, no write.
+            # playlist-backups beside Attune's settings. No copy, no write. The export panel
+            # writing over a playlist of the same name keeps one every time, because what
+            # it writes is another list, not the next edit of this one.
             try:
                 d = os.path.join(ctx["cfgmod"].config_dir(), "playlist-backups")
                 os.makedirs(d, exist_ok=True)
-                stem, ext = os.path.splitext(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(replace)))
-                copy = os.path.join(d, f"{stem} {time.strftime('%Y-%m-%d')}{ext}")
+                stem, ext = os.path.splitext(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(replace or os.path.basename(dest))))
+                when = "%Y-%m-%d" if replace else "replaced %Y-%m-%d %H%M%S"
+                copy = os.path.join(d, f"{stem} {time.strftime(when)}{ext}")
                 if not os.path.exists(copy):
                     shutil.copyfile(dest, copy)
                     kept = copy

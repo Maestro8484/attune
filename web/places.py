@@ -141,8 +141,8 @@ class Places:
             missing="Not there yet. Attune makes it when you save your first collection."))
         out.append(self._one(
             "playlist-copies", "Playlist safety copies",
-            "A playlist file as it stood before Attune saved over it, one copy a day "
-            "for each playlist.",
+            "A playlist file as it stood before Attune saved over it (one copy a day "
+            "while you edit it) or deleted it.",
             os.path.join(cdir, "playlist-backups"),
             missing="Not there yet. Attune makes it the first time you save over an existing playlist."))
         out.append(self._one(
