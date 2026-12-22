@@ -5,6 +5,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-21
+
 ### Added (2026-12-21, a right-click menu on everything in the side column)
 
 - **Right-click anything in the left column and get what you can do with it.** A saved playlist, an auto-playlist, a collection, a Plex playlist, a folder, a smart view, each heading and the items at the top each open a menu that fits: Open, Play, Play next, Add to queue, Rename, Duplicate, Edit rules, Open location, Remove and the like. Play and Add to queue on a folder take the songs of its subfolders too, so an artist's folder plays the artist. The Menu key and Shift+F10 open the same menu on the item last clicked. A saved playlist can now be renamed or deleted from its menu; a deleted one is kept as a copy in playlist-backups first.
@@ -25,8 +27,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **A Plex server on Windows finds your songs.** Attune finds each song on Plex by where its file is, and it always wrote that path with forward slashes, while a Plex server on Windows keeps its paths with backslashes. Not one song matched, so every mix sent to Plex came back with nothing found and every song in an On Plex playlist showed greyed. Paths are now compared whatever their slashes, and whatever their capital letters, so one letter of difference between the two spellings of a folder no longer loses a song. On the reference library (Plex on a NAS) 2,000 songs picked at random matched 1,998 where they matched 1,997 before, and the On Plex playlists show exactly the same songs as before.
 - **Plex can be set up from the Plex page alone.** Sending a mix to Plex also needs the folder your music sits under, as this PC sees it and as Plex sees it, and those two fields were only on the Playlists and export page, greyed out unless the matching path style was chosen, and took effect only after a restart. Someone who followed the walkthrough had a working connection and a Plex playlist button that kept saying Plex was not set up. Preferences, Plex now has **Your music folder** with both fields, they take effect when you save, and the walkthrough has the step.
 - **Attune offers both folders.** After Test connection, the Plex side offers the folder Plex says it keeps the library in, with a **Use this** button; a library Plex keeps in several folders is offered as the folder they share. The PC side offers the folder your library is scanned from. Neither is filled in by itself.
-
-## [0.2.6] - 2026-12-20
 
 ### Added (2026-12-20, Attune from a laptop on your home network)
 
