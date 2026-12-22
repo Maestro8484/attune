@@ -141,7 +141,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 </p>
 
 <p align="center">
-  <img alt="Genius picked the starting song and built the queue on the right; the player is running" src="docs/img/genius.png" width="820">
+  <img alt="Genius picked the starting song and built the mix; the player is running, with the song's cover on the right" src="docs/img/genius.png" width="820">
 </p>
 
 <p align="center">
@@ -149,15 +149,15 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 </p>
 
 <p align="center">
-  <img alt="Mix options: the five dials, the presets, Radio switched on with its variety setting and energy arc, and the recipe row" src="docs/img/mix-options-radio.png" width="820">
+  <img alt="Mix options: the five dials, the preset, Radio switched on with its variety setting and energy arc, and which songs a mix may draw from" src="docs/img/mix-options-radio.png" width="820">
 </p>
 
 <p align="center">
-  <img alt="Blend: two songs selected, and a mix built toward the middle of them" src="docs/img/blend.png" width="820">
+  <img alt="Blend: a mix built toward the middle of two songs, Dreams and Superstition, both at the top of the list" src="docs/img/blend.png" width="820">
 </p>
 
 <p align="center">
-  <img alt="Adventure: a first song and a last song selected, and the path built between them" src="docs/img/adventure.png" width="820">
+  <img alt="Adventure: a path of 98 songs from Hotel California to Billie Jean, each one a step from the first song toward the last" src="docs/img/adventure.png" width="820">
 </p>
 
 <p align="center">
@@ -165,7 +165,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 </p>
 
 <p align="center">
-  <img alt="Preferences: library folders, folders to skip, scan on launch, live watch" src="docs/img/preferences.png" width="820">
+  <img alt="Preferences, the Library page: music folders, folders to skip, look for new music at start, live watch, star ratings" src="docs/img/preferences.png" width="820">
 </p>
 
 <p align="center">
@@ -177,19 +177,19 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 </p>
 
 <p align="center">
-  <img alt="A fresh mix: one line over the list, an arrow, a small drawing of the connections and the words: only 4 songs you own sound enough like Tootsie Roll; then the list with its Fit column, 20 songs in view" src="docs/img/trace-main.png" width="820">
+  <img alt="A fresh mix: one line over the list, an arrow, a small drawing of the connections and the words: all 100 sound enough like Superstition; then the list with its Fit column, 20 songs in view" src="docs/img/trace-main.png" width="820">
 </p>
 <p align="center">
-  <img alt="The reveal, four and a half seconds after the list arrived: the connections drawn around the seed, 4 songs inside the dashed cut-off ring, the songs held back in red, the list threaded clockwise through the 46 filled in from further out; beside it the sieve and the headline" src="docs/img/trace-reveal.png" width="820">
+  <img alt="The reveal, a few seconds after the list arrived: the connections drawn around the seed, the 100 songs of the list threaded clockwise inside the dashed cut-off ring, the songs held back in red; beside it the sieve and the headline" src="docs/img/trace-reveal.png" width="820">
 </p>
 <p align="center">
   <img alt="Show the magic: the card and the sieve, then the connections: every song looked at around the seed, the cut-off ring, the list threaded through in play order" src="docs/img/trace-magic.png" width="820">
 </p>
 <p align="center">
-  <img alt="Why this pick on one song: the 3rd closest song you own to the seed, 55% of what an identical song would score, and what made its score, ingredient by ingredient" src="docs/img/trace-why.png" width="820">
+  <img alt="Why this pick on one song: the 5th closest song you own to the seed, 78% of what an identical song would score, and what made its score, ingredient by ingredient" src="docs/img/trace-why.png" width="820">
 </p>
 <p align="center">
-  <img alt="What changed after one Less Like This, on the Show the magic page: mostly a new list, 11 of 51 stayed, the songs gone and new named" src="docs/img/trace-changes.png" width="820">
+  <img alt="What changed after one Less Like This, on the Show the magic page: mostly a new list, 16 of 101 stayed, the songs gone and new named" src="docs/img/trace-changes.png" width="820">
 </p>
 <p align="center">
   <img alt="Hover help: resting the pointer on Auto-DJ explains what it does" src="docs/img/hover-help.png" width="820">

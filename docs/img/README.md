@@ -16,6 +16,7 @@ The pictures the repository's README shows. Every one is a published picture: an
 | `preferences.png` | Preferences, Library |
 | `first-run.png` | The Welcome window |
 | `auto-playlist.png` | The Auto-Playlist builder |
+| `trace-main.png`, `trace-reveal.png`, `trace-magic.png`, `trace-why.png`, `trace-changes.png`, `trace-blend.png` | How a mix was made: the line over the list, the reveal, the Show the magic page, why one song was picked, what a vote changed, and the same for a Blend |
 | `hover-help.png` | The hover help on the Auto-DJ switch |
 
 ## Rules for capturing them
@@ -26,4 +27,4 @@ Rewritten 2026-09-22. The older text here said never to use the owner's real lib
 
 **Read every picture back by eye before committing it.** `tools/leak_check.py` reads text, not images, so it cannot catch a path in a corner of a picture. The first capture on 2026-09-22 leaked all four kinds; the second left a folder layout showing after a replaced drive name.
 
-**Size 1400 by 860, the app's own theme.** The capture script used on 2026-09-22 drove the running app with Playwright in Microsoft Edge, set each view up, replaced the text, then shot it. It is not kept in the repository because it reads `.leakpatterns`.
+**Size 1400 by 860, in the look a new copy opens with** (the blue one since 2026-12-21; the pictures before it showed the green one). When the default look changes, retake them all, so the page never mixes two. The capture script used on 2026-09-22 drove the running app with Playwright in Microsoft Edge, set each view up, replaced the text, then shot it. It is not kept in the repository because it reads `.leakpatterns`.
