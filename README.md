@@ -441,15 +441,16 @@ What MusicIP was, why it died, and what Attune keeps and drops from it:
 **[docs/MUSICIP_HERITAGE.md](docs/MUSICIP_HERITAGE.md)**. How Attune's output was measured
 against it: **[docs/VALIDATION.md](docs/VALIDATION.md)**.
 
-Although I've never written software for a living (I'm a dad and a clinical social worker by
-trade), computers have been what I do with my spare time since I grew up navigating DOS, CDing
-my way to Wolfenstein and Duke Nukem. From there it was an SSH terminal and every Raspberry Pi
-since the first one, learned by hand, by trial and error and from tutorials. One I'm proud of
-is an Arduino Uno (with a real-time clock and an 8-segment LCD) that I programmed to count down
-to my wedding day. Then there are the Christmas lights on the house a la Clark Griswold (over
-20 WLED devices by now) and a "press to revive" button for the PC behind our TV, which my
-daughter could only reach, and tended to smash, with a hockey stick. What I brought to Attune
-was that background and a music library I'd been making MusicIP mixes from for fifteen years.
+I'm a dad and a clinical social worker by trade, and computers have been what I do with my
+spare time since I grew up navigating DOS, CDing my way to Wolfenstein and Duke Nukem. From
+there it was an SSH terminal and every Raspberry Pi since the first one, learned by hand, by
+trial and error and from tutorials. One I'm proud of is an Arduino Uno (with a real-time clock
+and an 8-segment LCD) that I programmed to count down to my wedding day. Then there are the
+Christmas lights on the house a la Clark Griswold (over 20 WLED devices by now) and a "press to
+revive" button for the PC behind our TV, which my daughter could only reach, and tended to
+smash, with a hockey stick. I like my stuff local-first and my own, with no subscription, and
+Attune is built the same way. What I brought to it was that background and a music library I'd
+been making MusicIP mixes from for fifteen years.
 
 The code here was written with Claude Code, Anthropic's coding tool, working from my
 direction. What Attune should do, what it should refuse to do, and every call about
