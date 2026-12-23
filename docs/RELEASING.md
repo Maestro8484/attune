@@ -10,7 +10,8 @@ his GitHub account, and no session or script may do it for him.
 - Inno Setup 6, the free installer compiler, from jrsoftware.org. `desktop/build_installer.py`
   looks for `ISCC.exe` in the three usual places and tells you if it is missing.
 - 7-Zip, optional. Without it the portable zip is built with Python instead, more slowly.
-- About 2 GB of free disk for the build folder and the artifacts together.
+- About 4 GB of free disk for the build folder and the artifacts together (measured for 0.3.0:
+  1.5 GB of build folders, a 914 MB installer and a 983 MB zip).
 
 ## 1. Set the version
 

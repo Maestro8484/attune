@@ -48,7 +48,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 ## Get it
 
 1. Download **AttuneSetup-0.3.0.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
-   It's a big download, about 450 MB, and it takes about 900 MB of disk once installed.
+   It's a big download, about 915 MB, and it takes about 1.4 GB of disk once installed.
 2. Run it. It installs for you alone, in your own user folder, so Windows won't ask for an
    administrator password.
 3. Windows will show a blue box saying **"Windows protected your PC"**. Click **More info**,
@@ -58,7 +58,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
    publisher. It also won't go away with time, and it comes back on every future version.
    If you'd rather not trust a stranger's executable, the whole source is here and you can
    build it yourself.
-4. There's also a portable zip on the same page (about 520 MB) if you'd rather not install
+4. There's also a portable zip on the same page (about 985 MB) if you'd rather not install
    anything. Unzip it and run `Attune.exe` out of the folder.
 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
@@ -395,8 +395,8 @@ tracks. Expect rough edges.
   showing it on every future version. See [Get it](#get-it).
 - **The first analysis is slow.** Every track has to be listened to: about three seconds a
   song on my desktop PC, so close to an hour for every 1,000 songs, once, in the background.
-- **It's a big download,** about 450 MB, and about half of that is the model that does the
-  listening.
+- **It's a big download,** about 915 MB, and more than half of that is the two models: the one
+  that listens to your songs and the one that reads what you type into Describe.
 - **A star rating and Edit Tags write into the song file,** so your other players see them.
   Attune puts the file's date back afterwards, so a backup that goes by date may not notice
   the change, an .sfv or .md5 file kept beside an album will no longer match that song, and a
