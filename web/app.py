@@ -3118,7 +3118,8 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         "attune_recipes", os.path.join(HERE, "recipes.py"))
     recipes = importlib.util.module_from_spec(rc_spec)
     rc_spec.loader.exec_module(recipes)
-    recipes.register(app, {"db_path": db_path, "lib": lib, "cfg": cfgmod, "locked": _locked})
+    recipes.register(app, {"db_path": db_path, "lib": lib, "cfg": cfgmod, "locked": _locked,
+                            "allowed": lambda: _collection_arg()[0]})
 
     # ---- collections: a saved subset of the library to draw mixes from
     # (collection.py). Files under <config_dir>/collections/, never a table in the

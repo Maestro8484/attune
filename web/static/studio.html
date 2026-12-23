@@ -396,7 +396,11 @@
         <li data-view="magic" title="Everything Attune did to make the list on screen: the numbers of the run in a listener's words, every song it looked at and what happened to it, the list as an arc, the runs of this session compared, and why a song is not here. T opens it from a mix"><span class="ti">◈</span> Show the magic <b id="magicNew" class="newb" hidden>new</b></li>
         <!-- Folded shut by default (window review, 2026-09-22: "simplify"). The heading is
              the switch, the same idiom as Folders below. -->
-        <li data-smart="rediscover"><span class="ti">&#10227;</span> Rediscover</li>
+        <li data-smart="rediscover"><span class="ti">&#10227;</span> Rediscover <button type="button" class="chip rowplay" id="rediscoverMix" title="One press: a mix of forgotten favorites. It starts from a song you rated 4 stars or more, or loved, and have not played here in a year, picks only from those, and starts playing">&#9654; Mix</button></li>
+        <!-- One press from a sensation to music (2026-12-23). The rows under this heading,
+             a unit with its two ends as buttons, are made by studio.js (buildFeelMix) from
+             the units the library has; the heading stays hidden for a library without them. -->
+        <li class="grouphead foldhead" id="feelHead" data-fold="feelMix" hidden title="Press a word for a mix held to that end of your library, playing at once. Click this heading to fold the rows shut or open them again">Earfeel mix <span class="fold">▾</span></li>
         <li class="grouphead foldhead" id="smartHead" title="Show or hide the smart views">Smart Views <span class="fold" id="smartTog">▸</span></li>
         <li data-smart="loved" class="smartItem"><span class="ti">♥</span> Loved</li>
         <li data-smart="toprated" class="smartItem"><span class="ti">★</span> Top Rated</li>

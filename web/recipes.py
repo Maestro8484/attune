@@ -15,6 +15,7 @@ Endpoints:
   POST /api/recipe/save {id?,name,params} -> {ok,id}
   POST /api/recipe/delete {id}  -> {ok}
   GET  /api/recipe/genius_seed  -> {i,tier} | 404 if the library is empty
+       ?rules= / ?collection=   -> {i,tier,of} among the songs they pass; i null when none do
 """
 from __future__ import annotations
 
@@ -142,24 +143,30 @@ def _seed_builtins(db_path):
         con.close()
 
 
-def _pick_genius_seed(lib):
+def _pick_genius_seed(lib, among=None):
     """Tiered seed pick for the Genius button: prefer a loved-and-rested track, then a
     highly-rated one, then anything -- analyzed-only at every tier (an unanalyzed pool
     index has no CLAP/librosa vectors, so the engine can't mix from it). Random choice
-    within the first non-empty tier. Returns (i, tier) or (None, None) if nothing qualifies."""
+    within the first non-empty tier. Returns (i, tier) or (None, None) if nothing qualifies.
+
+    `among` (2026-12-23): a yes-or-no mask over the pool, the one a mix request's
+    collection and mix filter make. With it every tier is held to the songs it passes, so
+    the song picked is one a mix made under that filter could itself contain. None, as
+    Genius itself asks, is the whole library and picks exactly as before."""
     fourteen_days_ago = time.time() - 14 * 86400
+    ok = (lambda i: True) if among is None else (lambda i: i < len(among) and bool(among[i]))
 
     tier1 = [i for i in range(lib.n)
-             if lib.analyzed[i] and lib.loved[i]
+             if lib.analyzed[i] and lib.loved[i] and ok(i)
              and (lib.last_played[i] == 0 or lib.last_played[i] < fourteen_days_ago)]
     if tier1:
         return random.choice(tier1), 1
 
-    tier2 = [i for i in range(lib.n) if lib.analyzed[i] and lib.rating[i] >= 4]
+    tier2 = [i for i in range(lib.n) if lib.analyzed[i] and lib.rating[i] >= 4 and ok(i)]
     if tier2:
         return random.choice(tier2), 2
 
-    tier3 = [i for i in range(lib.n) if lib.analyzed[i]]
+    tier3 = [i for i in range(lib.n) if lib.analyzed[i] and ok(i)]
     if tier3:
         return random.choice(tier3), 3
 
@@ -172,6 +179,9 @@ def register(app, ctx):
     db_path = ctx["db_path"]
     cfg = ctx["cfg"]
     locked = ctx["locked"]
+    # () -> the request's collection-and-filter mask, or None for the whole library; raises
+    # ValueError on a bad rule. Absent in older callers, where Genius is all there is.
+    allowed = ctx.get("allowed")
     existed = _ensure_schema(db_path)
     if not existed:
         _seed_builtins(db_path)
@@ -274,7 +284,22 @@ def register(app, ctx):
     @bp.get("/api/recipe/genius_seed")
     @locked
     def r_genius_seed():
-        i, tier = _pick_genius_seed(lib)
+        """The song a one-click mix starts from. Asked plainly (Genius) it looks at the
+        whole library. Asked with ?rules= or ?collection=, the same two a mix request
+        carries, it picks among the songs they pass: the one-press Rediscover and Earfeel
+        mixes start from a song that is itself a forgotten favorite, or itself at that end.
+        When they pass no song the answer is {i: null, of: 0}, not an error: the window
+        has a sentence for that."""
+        among = None
+        if allowed is not None and (request.args.get("rules") or request.args.get("collection")):
+            try:
+                among = allowed()
+            except ValueError as e:
+                return jsonify(error=str(e)), 400
+        i, tier = _pick_genius_seed(lib, among)
+        if among is not None:
+            of = int(sum(1 for k in range(min(lib.n, len(among))) if among[k] and lib.analyzed[k]))
+            return jsonify(i=i, tier=tier, of=of)
         if i is None:
             return jsonify(error="no analyzed tracks in the library"), 404
         return jsonify(i=i, tier=tier)

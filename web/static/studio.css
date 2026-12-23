@@ -1249,6 +1249,15 @@ select option { background:var(--panel); color:var(--fg); }
 .tree .grouphead.foldhead { cursor:pointer; }
 .tree .grouphead.foldhead:hover { color:var(--muted); }
 body.smartShut #tree .smartItem { display:none; }
+/* One press to music (2026-12-23): the Mix button on the Rediscover row, and the Earfeel
+   rows, each unit with its two ends as buttons. */
+.tree li .rowplay { margin-left:auto; flex:0 0 auto; padding:0 8px; font-size:11px; line-height:18px; cursor:pointer; }
+.tree li.feelRow { cursor:default; gap:5px; padding:3px 8px 3px 29px; }
+.tree li.feelRow:hover { background:none; }
+.tree li.feelRow .fk { flex:0 0 40px; color:var(--muted); font-size:12px; }
+.tree li.feelRow .feelend { flex:1 1 0; min-width:0; padding:0 4px; font-size:11px; line-height:18px;
+  cursor:pointer; overflow:hidden; text-overflow:ellipsis; }
+body.fold-feelMix #tree li.feelRow { display:none; }
 /* Same starvation #tree was protected from on 2026-07-26: with 280 playlists the flexible
    list below squeezed the Auto-Playlists and Playlists headings (and so the find box) to
    8-10px slivers, measured 2026-09-22. Headings never shrink; the auto-playlist list gets

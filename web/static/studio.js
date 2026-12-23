@@ -722,6 +722,7 @@ function paintFilter() {
   document.querySelectorAll('#mfFeel select[data-feel]').forEach(s => { s.value = f.feel[s.dataset.feel] || ''; });
   if ($('mfRediscover')) $('mfRediscover').checked = !!f.redisc;
   paintRediscoverChip();
+  buildFeelMix(); paintFeelMix();
   $('mfGenreChips').innerHTML = f.genres.map((g, k) =>
     `<span class="gchip" data-k="${k}" title="Remove ${esc(g)}">${esc(g)} <b>&#10005;</b></span>`).join('');
   const sel = $('mfSmart');
@@ -1799,9 +1800,10 @@ async function loadLibrary(resetOffset) {
   if (describing()) {
     const among = S.smart ? ` in ${smartName}` : '';
     const narrowed = ['genre', 'artist', 'album'].some(k => S.facets[k].size) ? ' among what the panes above select' : '';
-    $('viewSub').textContent = j.total
-      ? `The ${fmt(j.total)} songs${among} that sound most like it${narrowed}, ${S._userSorted ? 'sorted by the column you clicked' : 'best match first'} · ${hrs} h`
-      : `No song${among}${narrowed} to compare with that description.`;
+    const said = `The ${fmt(j.total)} songs${among} that sound most like it${narrowed}, ${S._userSorted ? 'sorted by the column you clicked' : 'best match first'} · ${hrs} h`;
+    // the button comes first: the line is cut short on a narrow window, from its end
+    if (j.total) $('viewSub').innerHTML = '<button class="chip primary" id="describeMix" title="One press: a mix of these words. It opens with the few songs that sound most like them, one an artist, carries on between them, and starts playing. Save it or send it like any other mix">&#9654; Play a mix of this</button> ' + esc(said);
+    else $('viewSub').textContent = `No song${among}${narrowed} to compare with that description.`;
   } else if (S.smart === 'rediscover') {
     $('viewSub').innerHTML = j.total
       ? `${fmt(j.total)} songs you rated 4 stars or more, or loved, and have not played here in the last year · ${hrs} h `
@@ -2217,10 +2219,11 @@ function noteStop(stop) {
    bites the toast SAYS so rather than quietly dropping tracks. */
 const MAX_BLEND_SEEDS = 25;
 
-function doBlend(seedIds, sourceLabel) {
-  return mixStep(`Blend of ${(seedIds || []).length} songs`, () => blendFrom(seedIds, sourceLabel));
+function doBlend(seedIds, sourceLabel, opts) {
+  const what = opts && opts.words ? `Mix of "${opts.words}"` : `Blend of ${(seedIds || []).length} songs`;
+  return mixStep(what, () => blendFrom(seedIds, sourceLabel, opts));
 }
-async function blendFrom(seedIds, sourceLabel) {
+async function blendFrom(seedIds, sourceLabel, opts) {
   if (!seedIds || seedIds.length < 2) return toast('Pick two or more tracks first', true);
   let dropped = 0;
   if (seedIds.length > MAX_BLEND_SEEDS) {
@@ -2251,7 +2254,13 @@ async function blendFrom(seedIds, sourceLabel) {
     const c = j.cohesion;
     const from = sourceLabel ? ` from the ${sourceLabel}` : '';
     const cut = dropped ? ` · used the first ${seedIds.length}, ignored ${dropped}` : '';
-    if (c != null && c < 0.5) {
+    if (opts && opts.words) {
+      // a mix made from a description says so in the description's own words
+      toast(c != null && c < 0.5
+        ? `The songs here that sound most like "${opts.words}" are not much alike, so this mix may wander`
+        : `A mix of "${opts.words}": it opens with the ${seedIds.length} songs that sound most like it`,
+        c != null && c < 0.5);
+    } else if (c != null && c < 0.5) {
       toast(`These ${seedIds.length} tracks don't blend well (cohesion ${c.toFixed(2)}) — ` +
             `expect a stretch${cut}`, true);
     } else if (c != null) {
@@ -2331,6 +2340,129 @@ function animateReorder(before) {
                  { duration: 280, easing: 'cubic-bezier(.2,.7,.3,1)' });
     }
   });
+}
+
+/* ------------------------------------------------------------------ one press to music
+   (2026-12-23, TODO.md row 106.) Three ways from an idea to a playing mix in one press.
+   Each takes a road that was already here; none is a new kind of mix and none changes what
+   Create Mix or Genius picks:
+     words          Blend, aimed between the few songs that sound most like the description
+     Rediscover     the mix filter's own "favorites not played in a year" box, then Genius's
+                    road (a starting song picked for you, Create Mix, play), held to it
+     an Earfeel end the mix filter's own field for that unit, then the same road
+   The second and third set the mix filter, as the fields in Mix options do, so the words
+   in the top bar ("only: Heat fiery") say what the mix on screen was held to and every
+   re-mix, vote, save and send of it stays held the same way; the x beside them lets any
+   song in again. */
+const WORDS_SEEDS = 5;         // how many best matches a description's mix is aimed between
+const WORDS_LOOK = 25;         // how far down the described list to look for that many artists
+let onePressBusy = false;
+
+/* The first n songs by different artists, best match first. One artist's three best
+   matches would aim the mix at that artist; five artists aim it at the sound. A song with
+   no artist counts as its own. */
+function bestFew(rows, n) {
+  const seen = new Set(), out = [];
+  for (const r of rows || []) {
+    const a = String(r.artist || '').trim().toLowerCase() || ('#' + r.i);
+    if (seen.has(a)) continue;
+    seen.add(a); out.push(r.i);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+/* Words to a mix: the description in the search box becomes a mix that starts playing. */
+async function describeMix() {
+  const said = $('q').value.trim();
+  if (!S.describe || !said) return toast('Turn Describe on and type what you want to hear first', true);
+  if (onePressBusy) return;
+  onePressBusy = true;
+  try {
+    // pressed before the list caught up with the typing: the box is what is meant
+    if (S.q !== said) { S.q = said; S._userSorted = false; }
+    const p = facetQS();
+    if (S.smart) p.set('smart', S.smart);
+    p.set('limit', WORDS_LOOK);
+    let j;
+    try { j = await jget('/api/lib/tracks?' + p); } catch (e) { return toast(e.message, true); }
+    const seeds = bestFew(j.rows, WORDS_SEEDS);
+    if (!seeds.length) return toast('No song here to compare with that description, so there is nothing to make a mix from', true);
+    const before = S.mix;
+    // one artist only, or an engine that cannot aim between songs: a mix from the best match
+    if (seeds.length < 2 || (S.stats && S.stats.engine === 'musicip')) await doMix(seeds[0]);
+    else await doBlend(seeds, null, { words: said });
+    if (S.mix !== before && S.mix.length) Player.playList(S.mix, 0);
+  } finally { onePressBusy = false; }
+}
+
+/* A mix held to one rule, from a starting song picked among the songs that pass it. The
+   rule becomes the mix filter (and replaces whatever filter was set: the mix is what the
+   button said, nothing more). When no song passes, `none` says why and what to do, and
+   the filter is left as it was. */
+async function ruleMix(filter, none) {
+  if (S.stats && !(S.stats.songs || 0)) {
+    return toast('No music to mix yet. Add your music folder in Preferences, then press '
+                 + 'Rescan library.', true);
+  }
+  if (onePressBusy) return;
+  onePressBusy = true;
+  const was = curFilter;
+  try {
+    const f = normFilter({ ...FILTER_NONE, ...filter });
+    const rules = filterRules(f);
+    if (!rules) return;
+    const p = new URLSearchParams();
+    if (curCollection) p.set('collection', curCollection);
+    p.set('rules', JSON.stringify(rules));
+    let j;
+    try { j = await jget('/api/recipe/genius_seed?' + p); } catch (e) { return toast(e.message, true); }
+    if (j.i == null) return toast(none || 'No song passes that, so there is nothing to make a mix from', true);
+    setFilter(f);
+    const before = S.mix;
+    await doMix(j.i);
+    if (S.mix !== before && S.mix.length && S.mix[0] === j.i) {
+      Player.playList(S.mix, 0);
+      toast(`Mixes now pick only: ${filterWords(f)}. The x beside those words in the top bar lets any song in again`);
+    } else setFilter(was);           // no mix came of it: the filter goes back to what it was
+  } finally { onePressBusy = false; }
+}
+function rediscoverMix() {
+  return ruleMix({ redisc: true },
+    'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
+    + 'ones you have not played here in the last year are what this mixes from.');
+}
+function feelMix(unit, end) {
+  if (end !== 'low' && end !== 'high') return;
+  return ruleMix({ feel: { [unit]: end } });
+}
+
+/* The Earfeel rows of the side column: each unit with its two ends as buttons, made from
+   what the library has (stats.earfeel); no rows, and no heading, for a library without
+   the scores. */
+function buildFeelMix() {
+  const head = $('feelHead');
+  if (!head) return;
+  const units = feelUnits();
+  const key = units.map(u => u.id).join(',');
+  if (head.dataset.units === key) return;
+  head.dataset.units = key;
+  head.hidden = !units.length;
+  document.querySelectorAll('#tree li.feelRow').forEach(l => l.remove());
+  const end = (u, e) => {
+    const word = e === 'low' ? (u.low || 'low') : (u.high || 'high');
+    return `<button type="button" class="chip feelend" data-feel="${esc(u.id)}" data-end="${e}" `
+      + `title="One press: a mix of songs from the ${esc(word)} third of your library by ${esc(u.label)}, `
+      + `started from one of them, and it starts playing">${esc(word)}</button>`;
+  };
+  head.insertAdjacentHTML('afterend', units.map(u =>
+    `<li class="feelRow"><span class="fk">${esc(u.label)}</span>${end(u, 'low')}${end(u, 'high')}</li>`).join(''));
+  paintFeelMix();
+}
+/* Which end the mix filter holds mixes to right now, lit. */
+function paintFeelMix() {
+  document.querySelectorAll('#tree .feelend').forEach(b =>
+    b.classList.toggle('on', !curFilter.smart && curFilter.feel[b.dataset.feel] === b.dataset.end));
 }
 
 /* Genius: one click, zero dialogs, from app-open to music playing.
@@ -4096,6 +4228,11 @@ function bindEvents() {
   // tree
   $('tree').addEventListener('click', e => {
     if (e.target.closest('#foldersHead')) { toggleFolderPane(); return; }
+    // the one-press mixes (studio.js, "one press to music"): the button, not the row
+    if (e.target.closest('#rediscoverMix')) { rediscoverMix(); return; }
+    const end = e.target.closest('.feelend');
+    if (end) { feelMix(end.dataset.feel, end.dataset.end); return; }
+    if (e.target.closest('li.feelRow')) return;
     const smartLi = e.target.closest('li[data-smart]');
     if (smartLi) { loadSmart(smartLi.dataset.smart); return; }
     const li = e.target.closest('li[data-view]'); if (!li) return;
@@ -4384,6 +4521,7 @@ function bindEvents() {
   // steering reset (delegated — viewSub is re-rendered on every showMix)
   $('viewSub').addEventListener('click', e => {
     // reset rebuilds the list as the kind it is, from its own seed songs
+    if (e.target.id === 'describeMix') { describeMix(); return; }
     if (e.target.id === 'rediscoverOnly') {
       setFilter({ ...curFilter, smart: '', redisc: !(curFilter.redisc && !curFilter.smart) });
       const inForce = filterWords(curFilter);
