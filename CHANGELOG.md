@@ -25,6 +25,9 @@ Each of the three ways in below took a few steps before a song played, and each 
 - **Only one row of the side column is lit at a time.** Rediscover stayed lit after you went to Library, Mix or Now Playing.
 - **A page from another web site can no longer ask Attune for anything.** It could already change nothing. It could still send a question blind, without seeing the answer, and one long enough held the window for up to half a minute, or loaded the 501 MB description file. Attune now refuses those, and a filter with more than 60 rules is refused with a sentence instead of being worked through.
 - **A bad filter sent to Attune gets a plain sentence back**, where some shapes used to get an error page, and one odd character in a saved mix can no longer stop Attune keeping where you were.
+- **The first scan says what it is doing in plain words.** The line under the bar read "Embed (onnx)" while the fingerprints were being made. It now reads Reading tags, Listening to each song, Making sound fingerprints and Measuring loudness.
+- **A press that comes too soon says so.** Pressing a second one-press button while the first mix was still being made did nothing and said nothing. It now says the last mix is still being made.
+- **The Describe box can be read at the window's ordinary size.** Its hint was longer than the box, so it showed the first few words and a cut. The hint is now "Describe a sound" and the examples come up when you hover over the box, as do the words that say what your mixes are kept to.
 
 ### Fixed (2026-12-23)
 
