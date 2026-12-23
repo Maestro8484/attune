@@ -1,0 +1,35 @@
+# How to cite Attune. GitHub reads this file for the "Cite this repository" button.
+# version must match the VERSION file (tests/test_citation_file.py checks it), and
+# date-released is the day GitHub shows for that version's release. The abstract says
+# only what that version does, and license is the license that version went out under.
+cff-version: 1.2.0
+message: "If you use Attune, or build on its rediscovery method or the Earfeel sensations, please cite it as below."
+type: software
+title: "Attune"
+abstract: "A playlist maker for Windows that works on the music files you already own. Pick one song and get a mix that sounds like it, and find the music in your own library you forgot you had. Songs are compared by how they sound, with five named sensations measured from the sound (Earfeel: Pulse, Glow, Heat, Voice, Grain). The listening and the mixing are done on your own PC, with no account and no cloud."
+authors:
+  - family-names: Schmidt
+    given-names: Joe
+repository-code: "https://github.com/Maestro8484/attune"
+url: "https://github.com/Maestro8484/attune"
+license: MIT
+version: "0.2.6"
+date-released: "2026-12-22"
+keywords:
+  - music
+  - playlist
+  - audio similarity
+  - music library
+  - rediscovery
+  - Earfeel
+references:
+  - type: software
+    title: "CLAP: Contrastive Language-Audio Pretraining (music checkpoint)"
+    authors:
+      - name: "LAION"
+    url: "https://github.com/LAION-AI/CLAP"
+  - type: software
+    title: "Music Assistant, Sonic Analysis provider"
+    authors:
+      - name: "Music Assistant"
+    url: "https://github.com/music-assistant/server"

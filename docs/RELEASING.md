@@ -18,6 +18,12 @@ Edit `VERSION` at the repository root. One line, no leading "v", nothing else:
 
     0.2.0
 
+Raising `VERSION` also makes `tests/test_citation_file.py` fail until `CITATION.cff` (the file
+GitHub reads for its citation button) is brought up with it: set its `version` to the new
+number and its `date-released` to the day the release will carry on GitHub, check that its
+`license` is the one this version goes out under, and bring its `abstract` up to what this
+version does.
+
 Raising `VERSION` makes `tests/test_library_capsules.py` ask for a time capsule of the version
 before it: a small library written by that version's own code, which every later version must
 still open, keep whole and mix from (the rule that a published version's scans and
