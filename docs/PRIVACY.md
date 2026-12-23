@@ -67,6 +67,7 @@ library together.
 | What | Where |
 |---|---|
 | Settings, including the Plex key | `%APPDATA%\Attune\settings.json` |
+| Where you left off: the queue, the song and second, the open list and mix, with those songs' file paths | `%APPDATA%\Attune\session.json` |
 | The analysed library | the database file named in Preferences, under Advanced |
 | Logs | `%APPDATA%\Attune\logs\`, readable from Preferences, under Advanced |
 | Copies of Plex playlists kept before a delete, a new order or a removal of several songs | `%APPDATA%\Attune\plex-backups\` |

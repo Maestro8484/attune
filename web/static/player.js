@@ -6,7 +6,8 @@
 
    Queue, shuffle/repeat, play-count + skip reporting (scrobble rules), ReplayGain from
    file tags, the spectrum/oscilloscope visualizer and the EQ panel all live here.
-   State persists in localStorage (see `store` in studio.js). */
+   State persists through `store` in studio.js: the browser's storage, and on the PC the
+   session file, so a restart of Attune comes back to the same queue, song and second. */
 'use strict';
 
 const Player = (() => {
@@ -333,7 +334,10 @@ const Player = (() => {
   // saves the exact offset for free at that moment; the timeupdate handler in bind()
   // calls this UNFORCED so a still-playing track's offset is captured periodically
   // too, throttled to MIN_SEEK_SAVE_MS -- never once per timeupdate tick.
-  const MIN_SEEK_SAVE_MS = 5000;
+  // One second: the window can be closed at any moment, and the next start resumes from
+  // the last save. The send is a few bytes to this PC; the file is written every 5 s
+  // at most and once more as the window closes (web/lastsession.py).
+  const MIN_SEEK_SAVE_MS = 1000;
   let lastSeekSaveAt = 0;
   function saveSeek(force = false) {
     const el = P.els[P.cur], i = currentPool();
@@ -862,6 +866,9 @@ const Player = (() => {
       });
       el.addEventListener('play', paintPlayBtn);
       el.addEventListener('pause', paintPlayBtn);
+      // a pause, or a drag along the bar while paused, is a place worth keeping at once
+      el.addEventListener('pause', () => { if (el === P.els[P.cur]) saveSeek(true); });
+      el.addEventListener('seeked', () => { if (el === P.els[P.cur]) saveSeek(true); });
       el.addEventListener('error', () => {
         if (el !== P.els[P.cur] || !el.src) return;
         toast('Playback failed — skipping', true);
@@ -978,6 +985,8 @@ const Player = (() => {
     get radioTrace() { return P.radioTrace || null; },
     get radio() { return !!P.radio; },
     paintNowPlayingMeta, restoreQueue,
+    // the title line again, once a restored mix is back to say where the song sits in it
+    repaintNowPlaying: () => { const i = currentPool(); if (i >= 0) paintNowPlaying(i); },
     // the row behind a pool index, for the right-click menu on the playing song
     rowOf: rowFor,
     cachedRow: i => P.rowCache.get(i) || null,

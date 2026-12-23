@@ -290,7 +290,8 @@ def _layout_from_script(client):
     body = r.get_data(as_text=True)
     head = "window.ATTUNE_LAYOUT = "
     assert body.startswith(head) and body.rstrip().endswith(";")
-    return json.loads(body[len(head):].rstrip().rstrip(";"))
+    # the same script also carries the window's place at the last close (tests/test_last_session.py)
+    return json.JSONDecoder().raw_decode(body[len(head):])[0]
 
 
 def test_a_new_install_hands_the_window_an_empty_layout(client):

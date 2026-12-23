@@ -530,6 +530,11 @@ def main():
                 app.extensions["attune_door"] = door   # Preferences opens and closes it
             # File, Exit in the menu bar closes the window the way its X does
             app.extensions["attune_close"] = lambda: window.destroy()
+            # As the window closes, write down where it was (web/lastsession.py) before
+            # the program goes. The closing event runs its handlers to the end first.
+            kept = app.extensions.get("attune_session")
+            if kept is not None:
+                window.events.closing += lambda *_a: kept.flush()
             gate.real = app                     # publish last: readiness flips atomically
             gate.phase = "Ready"
         except SystemExit as e:

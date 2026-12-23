@@ -24,7 +24,7 @@ from test_settings_routes import LOCAL, client  # noqa: F401  (pytest fixture)
 LAPTOP = {"REMOTE_ADDR": "192.168.1.50", "attune.lan": True}
 THERE = "http://192.168.1.20:8780"
 
-EXPECTED = {"playlists", "library", "home", "settings", "collections", "playlist-copies",
+EXPECTED = {"playlists", "library", "home", "settings", "last-session", "collections", "playlist-copies",
             "plex-copies", "handed-out", "logs", "program"}
 
 
@@ -49,7 +49,7 @@ def test_every_stored_thing_is_named_with_a_real_path(client):
     got = _places(client)
     assert EXPECTED <= set(got), sorted(EXPECTED - set(got))
     cfg = os.path.normcase(os.path.normpath(client._attune_config_dir))
-    for pid in ("home", "settings", "collections", "playlist-copies", "plex-copies",
+    for pid in ("home", "settings", "last-session", "collections", "playlist-copies", "plex-copies",
                 "handed-out", "logs"):
         assert os.path.normcase(got[pid]["path"]).startswith(cfg), (pid, got[pid]["path"])
     for p in got.values():

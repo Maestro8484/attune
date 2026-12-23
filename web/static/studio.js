@@ -18,7 +18,11 @@ const hms = s => {                       // 3:07 · 51:40 · 2:03:02
    so what the browser keeps is gone by the next one. The layout named in KEPT is therefore
    also held in the settings file: /api/window-layout hands it over before this script runs
    (window.ATTUNE_LAYOUT), a read prefers it, and a write sends the lot back a moment
-   later. Everything else stays in the browser alone. */
+   later.
+   Everything else `store` holds (the queue, the song and second it was on, the open view
+   and mix, the player's switches) is the window's place at the last close. It goes to a
+   file of its own beside the settings file (web/lastsession.py): handed over the same way
+   (window.ATTUNE_SESSION), read when the browser has no copy, and sent back as it changes. */
 const KEPT = ['cols', 'colsTrackOff', 'colW', 'secH', 'secFold', 'mixFilter'];
 /* On another computer on the home network (TODO.md row 86) /api/window-layout says so.
    There the browser's own storage lasts, so the layout stays in it and is never sent to
@@ -27,6 +31,25 @@ const REMOTE = !!(typeof window !== 'undefined' && window.ATTUNE_REMOTE);
 if (REMOTE && typeof document !== 'undefined') document.documentElement.classList.add('remote');
 const kept = (typeof window !== 'undefined' && window.ATTUNE_LAYOUT &&
               typeof window.ATTUNE_LAYOUT === 'object') ? window.ATTUNE_LAYOUT : {};
+const sess = (typeof window !== 'undefined' && window.ATTUNE_SESSION &&
+              typeof window.ATTUNE_SESSION === 'object') ? window.ATTUNE_SESSION : {};
+let sessPending = {}, sessTimer = 0;
+function sendSession() {
+  if (sessTimer) { clearTimeout(sessTimer); sessTimer = 0; }
+  const keys = Object.keys(sessPending);
+  if (!keys.length) return;
+  // undefined cannot travel as JSON; null is the server's word for "take it away"
+  for (const k of keys) if (sessPending[k] === undefined) sessPending[k] = null;
+  const body = JSON.stringify({ set: sessPending });
+  sessPending = {};
+  try {
+    // keepalive lets a send that starts as the window closes finish, but a browser only
+    // allows it for a small body; a long queue goes the ordinary way
+    fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body, keepalive: body.length < 60000 })
+      .catch(() => {});
+  } catch {}
+}
 let keptTimer = 0;
 function sendKept() {
   keptTimer = 0;
@@ -43,7 +66,8 @@ const store = {
     let v = null;
     try { v = localStorage.getItem('attune.' + k); } catch {}
     if (v !== null) { try { return JSON.parse(v); } catch { return dflt; } }
-    if (KEPT.includes(k) && Object.prototype.hasOwnProperty.call(kept, k)) return kept[k];
+    if (KEPT.includes(k)) return Object.prototype.hasOwnProperty.call(kept, k) ? kept[k] : dflt;
+    if (Object.prototype.hasOwnProperty.call(sess, k) && sess[k] !== null) return sess[k];
     return dflt;
   },
   set(k, v) {
@@ -54,9 +78,18 @@ const store = {
         if (keptTimer) clearTimeout(keptTimer);
         keptTimer = setTimeout(sendKept, 300);
       }
+    } else if (!REMOTE) {
+      sess[k] = v;
+      sessPending[k] = v;
+      if (typeof fetch === 'function' && !sessTimer) sessTimer = setTimeout(sendSession, 300);
     }
   },
+  // send what is waiting now: the window is about to go
+  flush() { if (!REMOTE && typeof fetch === 'function') sendSession(); },
 };
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', () => store.flush());
+}
 
 const S = {
   stats: null,
@@ -1244,18 +1277,9 @@ function renderRows(rows, opts = {}) {
   // after S.rows: the SEND TO bar's readout sums the rows on screen, and with the old
   // order it summed the previous view's rows (a fresh mix read "10:19" for 7:22:32).
   paintListChrome();
-  // Crash/restart slice 3: "the mix the user last had open" means literally that -- only
-  // persisted while Mix is the view actually on screen, matching slices 1-2 (window
-  // geometry, throttled seek restore), which also restore whatever was true at the moment
-  // of closing rather than "the last mix that ever existed". Leaving Mix for any other
-  // view clears it right here, so a deliberate "back to Library" before quitting is
-  // honoured on the next launch instead of being overridden. See restoreLastMix() below.
-  store.set('lastMix', ((S.view === 'mix' || S.view === 'magic') && S.seed != null && S.mix.length) ?
-    { seed: S.seed, seeds: S.seeds, seedTail: S.seedTail, kind: S.kind, advSize: S.advSize,
-      mix: S.mix, outside: S.outside || [],
-      // the engine's account of that run and its stop sentence travel with the list, so
-      // the strip and the Fit column come back with it; nothing is recomputed
-      trace: S.trace || null, stop: S.stop || null } : null);
+  // every view that lists rows comes through here, so this is where the window's place
+  // is written down for the next start (noteView)
+  noteView();
   // mix view shows the inline More/Less Like This (tune) buttons; every other view hides them
   document.querySelector('#tbl').classList.toggle('mixview', S.view === 'mix');
   const tb = $('tbody');
@@ -1613,7 +1637,7 @@ function setTableMode(grid) {
   if (grid) {
     $('azBar').hidden = true; $('diagView').hidden = true; $('diagUnavailable').hidden = true;
     $('verifyTools').hidden = true; document.body.classList.remove('inMissingView');
-    store.set('lastMix', null);      // the album grid is a Library presentation, not Mix
+    noteView();                      // the album grid is a place too
     paintListChrome();
   }
   $('btnViewList').classList.toggle('on', !grid);
@@ -2260,23 +2284,50 @@ async function showMix(opts = {}) {
   if (typeof Trace !== 'undefined') Trace.paint();
 }
 
-/* Crash/restart slice 3: reopen the mix the user last had open. `saved` is read from
-   localStorage BEFORE initCore()'s own loadLibrary(true) call -- that call's renderRows()
-   writes S.view==='library' through the SAME store.set('lastMix', ...) line showMix()'s
-   renderRows() writes, which would otherwise clobber the very value this function needs
-   to read. See the call site in initCore().
-   Rehydration reads rows via /api/lib/rows -- the exact GET showMix() always makes to
-   paint -- never /api/mix, so reopening never recomputes a mix (LAW 1: no metric ever
-   picks what ships, and re-running the engine on restart would silently do exactly that
-   for whichever candidates happened to still be available). A track deleted/relinked
-   between sessions just drops out of the restored list; if fewer than 2 tracks (the seed
-   plus at least one companion) survive, restoring isn't "safe" per the spec -- fall back
-   silently to whatever loadLibrary(true) already rendered (current empty-state behaviour). */
-async function restoreLastMix(saved) {
+/* The window's place, written down as it changes: the mix that is loaded (on screen or
+   not, with its votes and removals) and which view is open. `store` sends both to the PC's
+   session file, so the next start of Attune opens on the same thing (restorePlace, below).
+   Nothing is written while the window is still starting: the first paint of the library
+   would otherwise replace the very record the start is about to read. */
+let _noted = {};
+function noteView() {
+  if (S.booting) return;
+  const put = (k, v) => {
+    const j = JSON.stringify(v);
+    if (_noted[k] === j) return;          // unchanged: a re-sort or a repaint sends nothing
+    _noted[k] = j; store.set(k, v);
+  };
+  put('lastMix', (S.seed != null && S.mix.length) ?
+    { seed: S.seed, seeds: S.seeds, seedTail: S.seedTail, kind: S.kind, advSize: S.advSize,
+      mix: S.mix, outside: S.outside || [],
+      // the engine's account of that run and its stop sentence travel with the list, so
+      // the strip and the Fit column come back with it; nothing is recomputed
+      trace: S.trace || null, stop: S.stop || null,
+      ban: S.ban, banLabel: S.banLabel, banArtists: S.banArtists,
+      likedArtists: S.likedArtists, dislikedArtists: S.dislikedArtists,
+      liked: S.liked, disliked: S.disliked } : null);
+  put('lastView', { ...viewSnap(),
+    coll: S.view === 'collection' ? (S._collId || null) : null,
+    sl: S.view === 'smartlist' ? (S._slId ?? null) : null,
+    grid: S.view === 'library' && S.viewMode === 'grid',
+    sort: S.sort, desc: !!S.desc, userSorted: !!S._userSorted });
+}
+
+/* Put the kept mix back into the window. Rows are read with /api/lib/rows, the same GET
+   showMix() makes to paint, never /api/mix: reopening never asks the engine to pick again
+   (LAW 1: a restart must not quietly swap the list for whatever the engine would choose
+   today). A song gone from the library since just drops out of the list; with fewer than
+   two left there is no mix to bring back. `show` false loads it without opening it, for a
+   window that was closed on some other view with a mix still behind it. */
+async function restoreLastMix(saved, { show = true } = {}) {
   if (!saved || saved.seed == null || !Array.isArray(saved.mix) || saved.mix.length < 2) return;
   try {
-    const j = await jget('/api/lib/rows?' + saved.mix.map(i => `i=${i}`).join('&'));
-    const byI = new Map(j.rows.map(r => [r.i, r]));
+    // 500 to a request, the route's own ceiling
+    const byI = new Map();
+    for (let k = 0; k < saved.mix.length; k += 400) {
+      const j = await jget('/api/lib/rows?' + saved.mix.slice(k, k + 400).map(i => `i=${i}`).join('&'));
+      for (const r of j.rows) byI.set(r.i, r);
+    }
     const survived = saved.mix.filter(i => byI.has(i));
     if (!byI.has(saved.seed) || survived.length < 2) return;
     S.seed = saved.seed;
@@ -2293,9 +2344,94 @@ async function restoreLastMix(saved) {
     // since, the record is of the list as it was, so it is kept only when all survived
     S.trace = (survived.length === saved.mix.length && saved.trace) ? saved.trace : null;
     S.stop = S.trace ? (saved.stop || null) : null;
+    // the votes and removals that shaped it, so steering carries on from the same place
+    const ints = a => (Array.isArray(a) ? a.filter(Number.isInteger) : []);
+    const names = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
+    S.ban = ints(saved.ban); S.liked = ints(saved.liked); S.disliked = ints(saved.disliked);
+    S.banLabel = (saved.banLabel && typeof saved.banLabel === 'object') ? saved.banLabel : {};
+    S.banArtists = names(saved.banArtists);
+    S.likedArtists = names(saved.likedArtists); S.dislikedArtists = names(saved.dislikedArtists);
     $('mixN').textContent = S.mix.length;
-    await showMix();
+    if (show) await showMix();
+    if (typeof renderFilterBar === 'function') renderFilterBar();
   } catch (e) { console.error('[core] restoreLastMix', e); }   // stays on the library view
+}
+
+/* Open the view the window was closed on. Anything that is no longer there (a playlist
+   deleted since, a collection removed) leaves the library on screen. */
+async function reopenView(v) {
+  if (!v || typeof v !== 'object') return;
+  if (typeof v.sort === 'string' && v.sort) { S.sort = v.sort; S.desc = !!v.desc; }
+  // The search and the genre, artist and album choice stay behind whatever view is open
+  // (Back to Library returns to them), so they come back whichever view this is.
+  const f = (v.facets && typeof v.facets === 'object') ? v.facets : {};
+  const picked = ['genre', 'artist', 'album'].some(k => Array.isArray(f[k]) && f[k].length);
+  S.q = typeof v.q === 'string' ? v.q : ''; $('q').value = S.q;
+  for (const k of ['genre', 'artist', 'album']) S.facets[k] = new Set(Array.isArray(f[k]) ? f[k] : []);
+  const view = v.view;
+  if (view === 'mix' || view === 'magic') {
+    if (S.seed == null || !S.mix.length) return;            // the mix did not come back
+    return view === 'magic' ? showMagic() : showMix();
+  }
+  if (view === 'nowplaying') return showNowPlaying();
+  if (view === 'playlist' && v.plex) return showPlexList(v.plex);
+  if (view === 'playlist') {
+    const there = [...document.querySelectorAll('#plList li')].some(l => l.dataset.name === v.playlist);
+    return there ? showPlaylist(v.playlist) : undefined;
+  }
+  if (view === 'collection') {
+    return COLLECTIONS.some(c => c.id === v.coll) ? openCollection(v.coll) : undefined;
+  }
+  if (view === 'smartlist') {
+    return (v.sl != null && typeof Smart !== 'undefined') ? Smart.open(v.sl) : undefined;
+  }
+  if (view === 'failures') return showFailures();
+  if (view !== 'library') return;                           // Diagnostics opens as the library
+  if (v.folder) return openFolder(v.folder);
+  const smart = (v.smart && SMART_LABELS[v.smart]) ? v.smart : '';
+  // the library is already on screen as it opens by default; reload only if it was left otherwise
+  if (!S.q && !picked && !smart && S.sort === 'artist' && !S.desc) return;
+  S.smart = smart; S._userSorted = !!v.userSorted;
+  if (smart) {
+    document.querySelectorAll('#tree li[data-smart]').forEach(l =>
+      l.classList.toggle('on', l.dataset.smart === smart));
+  }
+  return loadLibrary(true);
+}
+
+/* The last step of starting: put the window back where it was closed. Runs after the
+   player has its queue back (boot.js), since Now Playing lists that queue. Each part is
+   on its own, so one that fails costs that part only. */
+let _savedPlace = null;
+async function restorePlace() {
+  const p = _savedPlace || {};
+  _savedPlace = null;
+  try {
+    // A record from before views were kept has only the mix, and it was only ever kept
+    // while the mix was on screen: open it, as that version did.
+    try { await restoreLastMix(p.mix, { show: !p.view }); }
+    catch (e) { console.error('[core] restoreLastMix wrapper', e); }
+    try { await reopenView(p.view); }
+    catch (e) { console.error('[core] reopenView', e); }
+    try {
+      const top = Number.isFinite(p.scroll) ? p.scroll : 0;
+      const w = $('tableWrap');
+      if (top > 0) {
+        // the library comes 200 rows at a time: bring in enough of it to scroll that far
+        for (let n = 0; n < 40 && w.scrollHeight - w.clientHeight < top
+                        && S.view === 'library' && S.rows.length < S.total; n++) {
+          w.scrollTop = w.scrollHeight;
+          await maybeLoadMore();
+        }
+        w.scrollTop = top;
+      }
+    } catch (e) { console.error('[core] scroll', e); }
+    try { if (typeof Player !== 'undefined') Player.repaintNowPlaying(); }
+    catch (e) { console.error('[core] title line', e); }
+  } finally {
+    S.booting = false;
+    noteView();
+  }
 }
 
 /* ------------------------------------------------------------------ diagnostics
@@ -2343,7 +2479,7 @@ async function showDiagnostics() {
   $('albumGrid').hidden = true;
   $('tableWrap').classList.remove('gridmode');
   $('azBar').hidden = true;
-  store.set('lastMix', null);      // Diagnostics is not the Mix view either
+  noteView();
   await loadDiagLogs();
 }
 
@@ -3735,6 +3871,13 @@ function bindEvents() {
 
   // infinite scroll
   $('tableWrap').addEventListener('scroll', maybeLoadMore);
+  // how far down the list was, for the next start (restorePlace)
+  let scrollT = 0;
+  $('tableWrap').addEventListener('scroll', () => {
+    if (S.booting) return;
+    clearTimeout(scrollT);
+    scrollT = setTimeout(() => store.set('lastScroll', Math.round($('tableWrap').scrollTop)), 400);
+  });
 
   // sorting + column chooser
   initColResize();
@@ -4914,15 +5057,17 @@ async function initCore() {
   try { renderHead(); bindSliders(); bindEvents(); bindRecipeEvents(); renderAzBar(); }
   catch (e) { console.error('[core] chrome', e); }
 
-  // Read BEFORE loadLibrary(true) below runs -- its renderRows() call clears this same
-  // key (S.view is 'library' by then), so the value must be captured into a local first.
-  // See the comment on restoreLastMix() for why.
-  const savedMix = store.get('lastMix', null);
+  // Where the window was at the last close. Read here, at the very start, and put back
+  // by restorePlace() once everything else is up. Until then nothing is written over it.
+  S.booting = true;
+  _savedPlace = { mix: store.get('lastMix', null), view: store.get('lastView', null),
+                  scroll: store.get('lastScroll', 0) };
 
   try {
     S.stats = await jgetReady('/api/lib/stats');
   } catch (e) {
     toast('Cannot reach server: ' + e.message, true);
+    S.booting = false; _savedPlace = null;   // nothing was read back, so nothing to protect
     return { ok: false, error: e.message };
   }
 
@@ -4986,11 +5131,6 @@ async function initCore() {
   // Plex is a server on the network: slow or off must never cost the window, so this is
   // not awaited.
   loadPlexLists().catch(e => console.error('[core] plex playlists', e));
-
-  // Soft, best-effort: a failed rehydration just leaves whatever loadLibrary(true)
-  // already rendered on screen, never costs the rest of boot.
-  try { await restoreLastMix(savedMix); }
-  catch (e) { console.error('[core] restoreLastMix wrapper', e); }
 
   return softFail ? { ok: false, error: softFail } : { ok: true };
 }

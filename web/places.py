@@ -135,6 +135,13 @@ class Places:
             os.path.join(cdir, "settings.json"), kind="file",
             missing="Not there yet. Attune makes it the first time you save a setting."))
         out.append(self._one(
+            "last-session", "Where you left off",
+            "The queue, the song and second it stopped on, the list that was open and "
+            "the mix behind it, so Attune opens where you closed it. It names those "
+            "songs by their file paths.",
+            os.path.join(cdir, "session.json"), kind="file",
+            missing="Not there yet. Attune makes it the first time you play a song or open a list."))
+        out.append(self._one(
             "collections", "Collections",
             "Each collection you save, one small file each.",
             os.path.join(cdir, "collections"),

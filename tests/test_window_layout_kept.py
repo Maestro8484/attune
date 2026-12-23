@@ -68,10 +68,14 @@ def test_the_settings_file_wins_over_an_empty_browser(tmp_path):
 
 def test_a_change_is_sent_once_with_the_whole_layout(tmp_path):
     out = _run({"colW": {"title": 311}, "cols": ["title"]}, {}, tmp_path)
-    assert out["sent"] == [["/api/settings", "POST", {"window_layout": {
+    layout = [x for x in out["sent"] if x[0] == "/api/settings"]
+    assert layout == [["/api/settings", "POST", {"window_layout": {
         "colW": {"title": 300}, "cols": ["title"], "secH": {"plList": 220}}}]]
     assert out["secHafter"] == {"plList": 220}
-    assert json.loads(out["ls"]["attune.vol"]) == 0.5     # the rest stays in the browser
+    assert json.loads(out["ls"]["attune.vol"]) == 0.5
+    # the rest is the window's place at close and has a file of its own (test_last_session.py)
+    assert [x for x in out["sent"] if x[0] != "/api/settings"] == [
+        ["/api/session", "POST", {"set": {"vol": 0.5}}]]
 
 
 def test_a_browser_with_its_own_copy_keeps_it_over_the_settings_file(tmp_path):

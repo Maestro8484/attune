@@ -1,5 +1,6 @@
 /* Attune Studio boot — one place that decides init order:
-   theme first (no flash), then core data, then the player and preferences UI.
+   theme first (no flash), then core data, then the player and preferences UI, then
+   the place the window was closed on.
 
    FAULT ISOLATION (this is the point of this file): every step below runs
    independently. Before, boot did `try { await initCore() } catch { return }`,
@@ -30,6 +31,9 @@
   for (const [name, fn] of steps) {
     try { fn(); } catch (e) { console.error(`[boot] ${name} failed`, e); }
   }
+
+  // Last: put the window back where it was closed (the open view, the mix, the scroll).
+  try { await restorePlace(); } catch (e) { console.error('[boot] restore', e); }
 
   if (!core.ok) {
     toast('Attune started with limited data: ' + core.error +

@@ -52,6 +52,7 @@ silently, and they're retried automatically if the thing that was missing turns 
 |---|---|
 | The program | `%LOCALAPPDATA%\Programs\Attune` (or wherever you unzipped the portable copy) |
 | Your settings | `%APPDATA%\Attune\settings.json` |
+| Where you left off: the queue, the song and second, the open list | `%APPDATA%\Attune\session.json` |
 | The analysed library | a database file, by default in `%APPDATA%\Attune`, named in Preferences under Advanced |
 | Logs | `%APPDATA%\Attune\logs\` |
 | Copies of Plex playlists kept before a delete, a new order or a removal of several songs | `%APPDATA%\Attune\plex-backups\` |

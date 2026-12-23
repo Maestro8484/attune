@@ -306,6 +306,14 @@ def _load_libreload():
     return mod
 
 
+def _load_lastsession():
+    path = os.path.join(HERE, "lastsession.py")
+    spec = importlib.util.spec_from_file_location("attune_lastsession", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _load_libverify():
     path = os.path.join(HERE, "libverify.py")
     spec = importlib.util.spec_from_file_location("attune_libverify", path)
@@ -2518,6 +2526,12 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                 "colsTrackOff": lambda v: isinstance(v, bool),
                 "mixFilter": lambda v: isinstance(v, dict)}[key](value)
 
+    # Where the window was when it closed: the queue, the song and second, the open view
+    # (web/lastsession.py). `lib` is made further down; it exists by the first request.
+    last_session = _load_lastsession().register(
+        app, cfgmod.config_dir(), lambda: lib.paths,
+        lambda req: lan.caller(req) == "pc")
+
     @app.get("/api/window-layout")
     def layout_js():
         """The saved window layout as a script the page loads BEFORE studio.js, so the
@@ -2544,7 +2558,15 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # The desktop program says it has a window of its own to close, so File, Exit is
         # offered there and not in a browser tab (web/static/menubar.js).
         shell = " window.ATTUNE_SHELL = true;" if app.extensions.get("attune_close") else ""
-        r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";" + shell,
+        # Everything else the window remembers, as it was at the last close. A failure
+        # here costs the resume and nothing else.
+        try:
+            sess = json.dumps(last_session.for_window())
+        except Exception as e:                                  # noqa: BLE001
+            print(f"[session] could not be read back: {e}")
+            sess = "{}"
+        r = Response("window.ATTUNE_LAYOUT = " + json.dumps(lay) + ";"
+                     + " window.ATTUNE_SESSION = " + sess + ";" + shell,
                      mimetype="text/javascript")
         r.headers["Cache-Control"] = "no-store"
         # A script can be pulled into any web page by its address. This tells the browser
