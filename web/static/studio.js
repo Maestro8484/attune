@@ -399,6 +399,7 @@ function paintDescribe() {
   // short enough to read in the box at its narrowest; the examples are in the hover text
   $('q').placeholder = S.describe ? 'Describe a sound' : 'Search all  ( / )';
   $('q').title = S.describe ? 'Type what you want to hear, for example: calm piano, driving rock, sad and slow' : '';
+  delete $('q').dataset.tip;            // tips.js keeps a hovered title there; without this the examples stay on the plain search box
 }
 function setDescribe(on) {
   if (on && !describeCan()) {

@@ -238,3 +238,15 @@ def test_a_press_that_makes_no_mix_leaves_the_filter_as_it_was():
     assert "S.mix !== before && S.mix.length && S.mix[0] === j.i" in body
     words = js[js.index("async function describeMix("):js.index("async function ruleMix(")]
     assert "if (S.mix !== before && S.mix.length) Player.playList(S.mix, 0);" in words
+
+
+def test_the_describe_hint_fits_the_box_and_its_examples_leave_with_describe():
+    """Found by a cold read of 0.3.0: the hint was longer than the box at the window's ordinary
+    size. It is short now, with the examples on hover, and the hover words must not stay on the
+    plain search box once Describe is off (tips.js keeps a hovered title in data-tip)."""
+    with open(STUDIO_JS, encoding="utf-8") as fh:
+        js = fh.read()
+    paint = js[js.index("function paintDescribe()"):js.index("function setDescribe(")]
+    assert "S.describe ? 'Describe a sound' :" in paint
+    assert "$('q').title = S.describe ?" in paint
+    assert paint.index("delete $('q').dataset.tip;") > paint.index("$('q').title = ")
