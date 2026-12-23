@@ -71,7 +71,7 @@ def test_an_unreadable_file_is_an_empty_start(tmp_path):
 def test_the_file_is_written_a_few_seconds_behind_and_at_close(tmp_path):
     k = LS.LastSession(str(tmp_path), lambda: POOL, write_every=3600)
     k.put({"vol": 0.4})
-    k._timed()                                    # the first write goes at once
+    k.flush()                                     # on disk, and the clock starts here
     k.put({"seekTime": 99.0})                     # this one waits for the timer
     on_disk = json.loads((tmp_path / LS.FILE).read_text(encoding="utf-8"))["state"]
     assert "seekTime" not in on_disk
@@ -146,6 +146,54 @@ def test_a_library_reloaded_while_attune_is_open_is_followed(tmp_path):
     assert [pool[i] for i in k.for_window()["queue"]] == [POOL[8], POOL[9]]
 
 
+def test_numbers_sent_from_before_a_reload_are_left_out(tmp_path):
+    """The page does not renumber its queue when the library is reloaded under it. What
+    it sends afterwards carries the old numbers, and must not be filed under the new."""
+    pool = list(POOL)
+    k = LS.LastSession(str(tmp_path), lambda: pool, write_every=0)
+    before = k.library()
+    k.put({"queue": [8, 9], "qpos": 0}, before)
+    pool = [p for n, p in enumerate(POOL) if n != 0]      # song_00 removed, then a reload
+    assert k.put({"queue": [8, 9], "qpos": 1, "seekTrack": 9, "seekTime": 4.0, "vol": 0.6},
+                 before) is None
+    got = k.for_window()
+    assert [pool[i] for i in got["queue"]] == [POOL[8], POOL[9]]      # still the same songs
+    assert got["qpos"] == 0 and "seekTrack" not in got
+    assert got["vol"] == 0.6                                          # the rest is taken
+    # a page started after the reload has the new numbers and is believed
+    assert k.put({"queue": [0, 1], "qpos": 1}, k.library()) is None
+    assert [pool[i] for i in k.for_window()["queue"]] == [POOL[1], POOL[2]]
+
+
+def test_no_library_loaded_is_not_every_song_gone(tmp_path):
+    a = _kept(tmp_path, POOL)
+    a.put({"queue": [3, 4], "qpos": 1, "lastMix": {"seed": 3, "mix": [3, 4]}, "vol": 0.4})
+    a.flush()
+    pool = []
+    b = LS.LastSession(str(tmp_path), lambda: pool, write_every=0)
+    assert b.for_window() == {"vol": 0.4}             # nothing a missing library can play
+    assert b.put({"vol": 0.5, "queue": [1]}) is None
+    b.flush()
+
+    def boom():
+        raise RuntimeError("the library could not be asked")
+    assert LS.LastSession(str(tmp_path), boom, write_every=0).for_window() == {"vol": 0.5}
+    back = _kept(tmp_path, POOL).for_window()         # the library is there again
+    assert back["queue"] == [3, 4] and back["qpos"] == 1 and back["lastMix"]["mix"] == [3, 4]
+
+
+def test_anything_in_a_song_place_is_survived(tmp_path):
+    k = _kept(tmp_path, POOL)
+    assert k.put({"queue": [[1], {"a": 1}, "x", 2, True], "qpos": "no", "seekTrack": [3],
+                  "lastMix": {"seed": [1], "mix": [{"z": 1}, 4]}}) is None
+    assert k.put({"vol": 0.2}) is None                # and the next change still lands
+    k.flush()
+    moved = [p for n, p in enumerate(POOL) if n != 0]
+    got = _kept(tmp_path, moved).for_window()         # renumbering it does not raise either
+    assert [moved[i] for i in got["queue"]] == [POOL[2]]
+    assert got["lastMix"] is None and got["vol"] == 0.2
+
+
 # ------------------------------------------------------------------ what is refused
 
 def test_only_plain_item_names_are_taken(tmp_path):
@@ -179,6 +227,15 @@ def test_the_window_gets_back_what_it_sent(client):
     assert r.status_code == 200 and r.get_json()["ok"] is True
     got = _session_from_script(client)
     assert got["queue"] == [2, 3] and got["qpos"] == 1 and got["vol"] == 0.35
+    body = client.get("/api/window-layout", environ_base=LOCAL).get_data(as_text=True)
+    lib = json.JSONDecoder().raw_decode(body.split(" window.ATTUNE_SESSION_LIB = ")[1])[0]
+    assert lib == client.application.extensions["attune_session"].library() and len(lib) == 40
+    # numbers sent under some other library's name are not filed
+    client.post("/api/session", json={"set": {"queue": [9], "vol": 0.36}, "lib": "older"},
+                environ_base=LOCAL)
+    got = _session_from_script(client)
+    assert got["queue"] == [2, 3] and got["vol"] == 0.36
+    client.post("/api/session", json={"set": {"vol": 0.35}}, environ_base=LOCAL)
     client.application.extensions["attune_session"].flush()
     f = os.path.join(client._attune_config_dir, LS.FILE)
     saved = json.load(open(f, encoding="utf-8"))
@@ -219,7 +276,8 @@ win.addEventListener = (n, f) => { handlers[n] = f; };
 const ctx = vm.createContext({
   window: win,
   localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = v; } },
-  fetch: (url, o) => { sent.push([url, JSON.parse(o.body), !!o.keepalive]); return Promise.resolve({}); },
+  fetch: (url, o) => { sent.push([url, JSON.parse(o.body), !!o.keepalive]);
+    return win.FAIL ? Promise.reject(new Error('down')) : Promise.resolve({ status: 200 }); },
   setTimeout, clearTimeout, JSON, Object, Promise,
 });
 vm.runInContext(src.slice(a, b) + ';this.store = store;', ctx);
@@ -230,6 +288,7 @@ out.gone = s.get('lastMix', 'dflt');
 out.colW = s.get('colW', 'none');
 s.set('queue', [7, 8]); s.set('qpos', 1); s.set('seekTime', 12.5);
 out.readBack = s.get('queue', []);
+s.del('vol'); out.volGone = s.get('vol', 'dflt');
 setTimeout(() => {
   out.batched = JSON.parse(JSON.stringify(sent));
   s.set('seekTime', 13.5);
@@ -267,9 +326,37 @@ def test_the_installed_window_reads_its_place_from_the_pc(tmp_path):
 def test_changes_go_to_the_pc_in_one_send_and_at_once_on_close(tmp_path):
     out = _run({"ATTUNE_SESSION": {}}, {}, tmp_path)
     assert out["batched"] == [["/api/session",
-                               {"set": {"queue": [7, 8], "qpos": 1, "seekTime": 12.5}}, True]]
+                               {"set": {"queue": [7, 8], "qpos": 1, "seekTime": 12.5, "vol": None}}, True]]
     assert out["atClose"] == [["/api/session", {"set": {"seekTime": 13.5}}, True]]
+    assert out["volGone"] == "dflt"              # an item taken away is gone at once
     assert out["bigKeepalive"] is False          # a browser refuses keepalive on a big body
+
+
+def test_each_send_says_which_library_its_song_numbers_belong_to(tmp_path):
+    out = _run({"ATTUNE_SESSION": {}, "ATTUNE_SESSION_LIB": "abc"}, {}, tmp_path)
+    assert out["batched"][0][1]["lib"] == "abc"
+
+
+def test_a_send_that_never_arrived_goes_again_with_the_next_change(tmp_path):
+    out = _run({"ATTUNE_SESSION": {}, "FAIL": True}, {}, tmp_path)
+    assert out["atClose"] == [["/api/session", {"set": {
+        "queue": [7, 8], "qpos": 1, "seekTime": 13.5, "vol": None}}, True]]
+
+
+def test_a_song_put_back_but_never_played_is_not_skipped_when_its_file_is_away():
+    js = open(os.path.join(STATIC, "player.js"), encoding="utf-8").read()
+    err = js[js.index("el.addEventListener('error'"):]
+    assert err.index("if (P.idleRestore)") < err.index("advance(false)")
+    init = js[js.index("  function init() {"):]
+    assert "P.idleRestore = true;" in init[:init.index("paintTransport();")]
+
+
+def test_a_start_that_could_not_read_the_mix_back_does_not_erase_it():
+    js = open(os.path.join(STATIC, "studio.js"), encoding="utf-8").read()
+    note = js[js.index("function noteView()"):js.index("async function restoreLastMix")]
+    assert "if (!S.keepMixRecord) put('lastMix'" in note
+    place = js[js.index("async function restorePlace()"):]
+    assert "if (S._restoredWhole) noteView();" in place
 
 
 def test_a_browser_with_its_own_copy_keeps_it(tmp_path):

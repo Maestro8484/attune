@@ -2561,7 +2561,8 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         # Everything else the window remembers, as it was at the last close. A failure
         # here costs the resume and nothing else.
         try:
-            sess = json.dumps(last_session.for_window())
+            sess = (json.dumps(last_session.for_window()) + "; window.ATTUNE_SESSION_LIB = "
+                    + json.dumps(last_session.library()))
         except Exception as e:                                  # noqa: BLE001
             print(f"[session] could not be read back: {e}")
             sess = "{}"

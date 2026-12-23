@@ -360,6 +360,7 @@ const Player = (() => {
 
   async function playAt(qpos, { autoplay = true } = {}) {
     if (qpos < 0 || qpos >= P.q.length) return;
+    P.idleRestore = false; P.restoreFailed = false;
     ensureGraph();
     if (P.actx.state === 'suspended') P.actx.resume();
     // report a skip if we abandoned the previous track early
@@ -553,6 +554,9 @@ const Player = (() => {
       }
       return;
     }
+    // the song put back at start would not load then: load it again now that it is asked for
+    if (P.restoreFailed) { playAt(P.pos); return; }
+    P.idleRestore = false;
     ensureGraph();
     if (P.actx.state === 'suspended') P.actx.resume();
     if (el.paused) el.play().catch(() => {}); else el.pause();
@@ -871,6 +875,11 @@ const Player = (() => {
       el.addEventListener('seeked', () => { if (el === P.els[P.cur]) saveSeek(true); });
       el.addEventListener('error', () => {
         if (el !== P.els[P.cur] || !el.src) return;
+        // A song only put back at start, never played: its file may be on a drive that
+        // is not plugged in today. Skipping would walk the whole queue, start the next
+        // song playing at launch and write that over the place being kept. It is left
+        // where it is, and pressing play tries it again the ordinary way.
+        if (P.idleRestore) { P.restoreFailed = true; return; }
         toast('Playback failed — skipping', true);
         setTimeout(() => advance(false), 400);
       });
@@ -951,6 +960,7 @@ const Player = (() => {
     const pos = store.get('qpos', -1);
     if (P.q.length && pos >= 0 && pos < P.q.length) {
       P.pos = pos;
+      P.idleRestore = true;        // put back, not played: see the error listener in bind()
       const i = P.q[pos];
       paintNowPlaying(i);
       const el = P.els[P.cur];

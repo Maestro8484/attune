@@ -64,7 +64,8 @@ function boot(stats, ls, recipes) {
     Object.defineProperty(e, 'value', { get: () => v, set: x => { writes.push(k); v = String(x); } });
   }
   const store = { get(k, d) { return ('attune.' + k) in ls ? JSON.parse(ls['attune.' + k]) : d; },
-                  set(k, v) { ls['attune.' + k] = JSON.stringify(v); } };
+                  set(k, v) { ls['attune.' + k] = JSON.stringify(v); },
+                  del(k) { delete ls['attune.' + k]; } };
   const ctx = { $: id => els[id], S: { stats }, store, RECIPES: recipes || [], curRecipe: '',
     ENGINE_DEFAULTS: null, curCollection: '', curFilter: null, Event: function () {},
     localStorage: { removeItem(k) { delete ls[k]; } },

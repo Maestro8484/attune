@@ -55,35 +55,37 @@ def _is_index(v):
 
 def refs(state):
     """Every pool index the state names."""
-    out = set()
+    found = []
     q = state.get("queue")
     if isinstance(q, list):
-        out.update(q)
-    out.add(state.get("seekTrack"))
+        found.extend(q)
+    found.append(state.get("seekTrack"))
     lm = state.get("lastMix")
     if isinstance(lm, dict):
-        out.add(lm.get("seed"))
+        found.append(lm.get("seed"))
         for k in MIX_LISTS:
             if isinstance(lm.get(k), list):
-                out.update(lm[k])
+                found.extend(lm[k])
         if isinstance(lm.get("banLabel"), dict):
             for k in lm["banLabel"]:
                 if isinstance(k, str) and k.isdigit():
-                    out.add(int(k))
-    return {i for i in out if _is_index(i)}
+                    found.append(int(k))
+    # a hand-edited file or a bad sender can put anything in those places
+    return {i for i in found if _is_index(i)}
 
 
 def remap(state, new_of):
     """The state with every pool index replaced through new_of (old -> new). A song
     missing from new_of is dropped. Returns a new dict; the given one is not changed."""
     s = dict(state)
+    have = lambda i: _is_index(i) and i in new_of          # noqa: E731
     q = s.get("queue")
     if isinstance(q, list):
         pos = s.get("qpos")
         kept_before = 0          # songs still here ahead of the one that was playing
         new_q = []
         for n, i in enumerate(q):
-            if i in new_of:
+            if have(i):
                 if isinstance(pos, int) and n < pos:
                     kept_before += 1
                 new_q.append(new_of[i])
@@ -94,21 +96,21 @@ def remap(state, new_of):
         else:
             s["qpos"] = -1
     st = s.get("seekTrack")
-    if st in new_of:
+    if have(st):
         s["seekTrack"] = new_of[st]
     elif "seekTrack" in s:
         s.pop("seekTrack", None)
         s.pop("seekTime", None)
     lm = s.get("lastMix")
     if isinstance(lm, dict):
-        if lm.get("seed") not in new_of:
+        if not have(lm.get("seed")):
             s["lastMix"] = None
         else:
             m = dict(lm)
             m["seed"] = new_of[lm["seed"]]
             for k in MIX_LISTS:
                 if isinstance(lm.get(k), list):
-                    m[k] = [new_of[i] for i in lm[k] if i in new_of]
+                    m[k] = [new_of[i] for i in lm[k] if have(i)]
             if isinstance(lm.get("banLabel"), dict):
                 m["banLabel"] = {str(new_of[int(k)]): v for k, v in lm["banLabel"].items()
                                  if isinstance(k, str) and k.isdigit() and int(k) in new_of}
@@ -131,6 +133,7 @@ class LastSession:
         self._paths_fn = paths_fn
         self._every = write_every
         self._lock = threading.RLock()
+        self._wlock = threading.Lock()           # one write to disk at a time, in order
         self._timer = None
         self._dirty = False
         self._wrote_at = 0.0
@@ -170,31 +173,34 @@ class LastSession:
                       if isinstance(p, dict) else {})
 
     def _write(self):
-        with self._lock:
-            if not self._dirty:
-                return
-            body = json.dumps({"version": VERSION, "library": self.sig,
-                               "paths": self.paths, "state": self.state})
-            self._dirty = False
-            self._wrote_at = time.monotonic()
-        d = os.path.dirname(self.path)
-        tmp = None
-        try:
-            os.makedirs(d, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(body)
-            os.replace(tmp, self.path)
-            tmp = None
-        except OSError:
+        # The timer and the close can both arrive here. Taken one at a time, each writes
+        # the state as it is when its turn comes, so the newer one is never overwritten.
+        with self._wlock:
             with self._lock:
-                self._dirty = True                  # tried again at the next change
-        finally:
-            if tmp and os.path.exists(tmp):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
+                if not self._dirty:
+                    return
+                body = json.dumps({"version": VERSION, "library": self.sig,
+                                   "paths": self.paths, "state": self.state})
+                self._dirty = False
+                self._wrote_at = time.monotonic()
+            d = os.path.dirname(self.path)
+            tmp = None
+            try:
+                os.makedirs(d, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(body)
+                os.replace(tmp, self.path)
+                tmp = None
+            except OSError:
+                with self._lock:
+                    self._dirty = True              # tried again at the next change
+            finally:
+                if tmp and os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        pass
 
     def _schedule(self):
         """Write now if the last write is old enough, otherwise once it is."""
@@ -225,12 +231,16 @@ class LastSession:
 
     # ---- song numbers follow the library
     def _settle(self):
-        """Bring the kept state onto the library that is loaded now. Returns nothing;
-        after it, self.state names songs by today's numbers and self.sig says so."""
+        """Bring the kept state onto the library that is loaded now: after it, self.state
+        names songs by today's numbers and self.sig says so. With no library loaded
+        (empty, or it could not be asked) nothing is touched and this returns False: an
+        empty library must never read as "every song is gone"."""
         pool = self._pool()
+        if not pool:
+            return False
         cur = self._signature(pool)
         if self.sig == cur:
-            return
+            return True
         need = refs(self.state)
         if all(str(i) in self.paths for i in need):
             where = {p: i for i, p in enumerate(pool)}
@@ -242,6 +252,7 @@ class LastSession:
                 self.state.pop(k, None)
         self._stamp(pool, cur)
         self._schedule()
+        return True
 
     def _stamp(self, pool, cur):
         need = refs(self.state)
@@ -252,22 +263,39 @@ class LastSession:
             self.paths = {}
 
     # ---- what the routes call
+    def library(self):
+        """The loaded library's fingerprint, which the page sends back with each change
+        so numbers from before a reload are told apart from numbers after it."""
+        pool = self._pool()
+        return self._signature(pool) if pool else ""
+
     def for_window(self):
         """The state to hand the page at start."""
         with self._lock:
-            self._settle()
-            return dict(self.state)
+            if self._settle():
+                return dict(self.state)
+            return {k: v for k, v in self.state.items() if k not in SONG_KEYS}
 
-    def put(self, patch):
+    def put(self, patch, library=None):
         """Lay a change over the kept state. A value of None takes the item away.
-        Returns None when taken, or a sentence saying why it was not."""
+        Returns None when taken, or a sentence saying why it was not.
+
+        `library` is the fingerprint the page was given at its start. The page does not
+        renumber its queue when the library is reloaded under it, so after a reload its
+        song items carry the old numbers; those are left out here and the kept ones,
+        already moved to the new numbers, stand. Its other items are taken as usual."""
         if not isinstance(patch, dict) or not patch:
             return "expected the changed items"
         bad = [k for k in patch if not (isinstance(k, str) and KEY_OK.match(k))]
         if bad:
             return "not a window item: " + ", ".join(map(str, bad[:5]))
         with self._lock:
-            self._settle()
+            settled = self._settle()
+            stale = library is not None and library != self.sig
+            if not settled or stale:
+                patch = {k: v for k, v in patch.items() if k not in SONG_KEYS}
+                if not patch:
+                    return None
             new = dict(self.state)
             for k, v in patch.items():
                 if v is None:
@@ -281,8 +309,10 @@ class LastSession:
             if size > MAX_BYTES:
                 return "too much to keep"
             self.state = new
-            pool = self._pool()
-            self._stamp(pool, self._signature(pool))
+            if settled:
+                pool = self._pool()
+                if pool:
+                    self._stamp(pool, self._signature(pool))
             self._schedule()
         return None
 
@@ -304,7 +334,9 @@ def register(app, folder, paths_fn, caller_is_pc):
         if not caller_is_pc(request):
             return jsonify(ok=False, error="kept on the Attune machine itself"), 403
         body = request.get_json(silent=True)
-        why = kept.put(body.get("set") if isinstance(body, dict) else None)
+        lib_sig = body.get("lib") if isinstance(body, dict) else None
+        why = kept.put(body.get("set") if isinstance(body, dict) else None,
+                       lib_sig if isinstance(lib_sig, str) else None)
         if why:
             return jsonify(ok=False, error=why), 400
         return jsonify(ok=True)

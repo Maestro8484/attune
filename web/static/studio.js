@@ -33,6 +33,10 @@ const kept = (typeof window !== 'undefined' && window.ATTUNE_LAYOUT &&
               typeof window.ATTUNE_LAYOUT === 'object') ? window.ATTUNE_LAYOUT : {};
 const sess = (typeof window !== 'undefined' && window.ATTUNE_SESSION &&
               typeof window.ATTUNE_SESSION === 'object') ? window.ATTUNE_SESSION : {};
+// which library the page's song numbers belong to; the PC leaves out song items sent
+// under an older one (the library was reloaded under this page)
+const sessLib = (typeof window !== 'undefined' && typeof window.ATTUNE_SESSION_LIB === 'string')
+  ? window.ATTUNE_SESSION_LIB : null;
 let sessPending = {}, sessTimer = 0;
 function sendSession() {
   if (sessTimer) { clearTimeout(sessTimer); sessTimer = 0; }
@@ -40,15 +44,19 @@ function sendSession() {
   if (!keys.length) return;
   // undefined cannot travel as JSON; null is the server's word for "take it away"
   for (const k of keys) if (sessPending[k] === undefined) sessPending[k] = null;
-  const body = JSON.stringify({ set: sessPending });
+  const going = sessPending;
+  const body = JSON.stringify(sessLib === null ? { set: going } : { set: going, lib: sessLib });
   sessPending = {};
+  // A send the PC never answered, or answered with a fault of its own, goes again with
+  // the next change. One it refused (a 400) would be refused again, so it is let go.
+  const again = () => { for (const k of Object.keys(going)) if (!(k in sessPending)) sessPending[k] = going[k]; };
   try {
     // keepalive lets a send that starts as the window closes finish, but a browser only
     // allows it for a small body; a long queue goes the ordinary way
     fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                             body, keepalive: body.length < 60000 })
-      .catch(() => {});
-  } catch {}
+      .then(r => { if (r && r.status >= 500) again(); }, again);
+  } catch { again(); }
 }
 let keptTimer = 0;
 function sendKept() {
@@ -83,6 +91,14 @@ const store = {
       sessPending[k] = v;
       if (typeof fetch === 'function' && !sessTimer) sessTimer = setTimeout(sendSession, 300);
     }
+  },
+  // forget an item everywhere it is kept: the browser, this page and the PC's file
+  del(k) {
+    try { localStorage.removeItem('attune.' + k); } catch {}
+    if (KEPT.includes(k) || REMOTE) return;
+    delete sess[k];
+    sessPending[k] = null;
+    if (typeof fetch === 'function' && !sessTimer) sessTimer = setTimeout(sendSession, 300);
   },
   // send what is waiting now: the window is about to go
   flush() { if (!REMOTE && typeof fetch === 'function') sendSession(); },
@@ -913,8 +929,7 @@ function applyFitDefaults(reset) {
   const s = S.stats || {};
   const typedFor = store.get('fitLineProfile', 'v2');
   if (reset || (s.profile && typedFor !== s.profile)) {
-    try { localStorage.removeItem('attune.fitLine'); localStorage.removeItem('attune.clapLine'); }
-    catch {}
+    store.del('fitLine'); store.del('clapLine');
   }
   const fl = store.get('fitLine', null), cl = store.get('clapLine', null);
   if (fl != null) $('fitLine').value = fl;
@@ -977,7 +992,7 @@ async function initRecipes() {
   // (the recipe was deleted, possibly from another browser).
   let stored = store.get('recipe', null);
   if (stored && !RECIPES.some(r => r.name === stored)) {
-    try { localStorage.removeItem('attune.recipe'); } catch {}
+    store.del('recipe');
     stored = null;
   }
   if (stored) {
@@ -2297,7 +2312,9 @@ function noteView() {
     if (_noted[k] === j) return;          // unchanged: a re-sort or a repaint sends nothing
     _noted[k] = j; store.set(k, v);
   };
-  put('lastMix', (S.seed != null && S.mix.length) ?
+  // a kept mix that could not be read back at this start stays kept until a new one is made
+  if (S.seed != null) S.keepMixRecord = false;
+  if (!S.keepMixRecord) put('lastMix', (S.seed != null && S.mix.length) ?
     { seed: S.seed, seeds: S.seeds, seedTail: S.seedTail, kind: S.kind, advSize: S.advSize,
       mix: S.mix, outside: S.outside || [],
       // the engine's account of that run and its stop sentence travel with the list, so
@@ -2320,7 +2337,7 @@ function noteView() {
    two left there is no mix to bring back. `show` false loads it without opening it, for a
    window that was closed on some other view with a mix still behind it. */
 async function restoreLastMix(saved, { show = true } = {}) {
-  if (!saved || saved.seed == null || !Array.isArray(saved.mix) || saved.mix.length < 2) return;
+  if (!saved || saved.seed == null || !Array.isArray(saved.mix) || saved.mix.length < 2) return true;
   try {
     // 500 to a request, the route's own ceiling
     const byI = new Map();
@@ -2329,7 +2346,7 @@ async function restoreLastMix(saved, { show = true } = {}) {
       for (const r of j.rows) byI.set(r.i, r);
     }
     const survived = saved.mix.filter(i => byI.has(i));
-    if (!byI.has(saved.seed) || survived.length < 2) return;
+    if (!byI.has(saved.seed) || survived.length < 2) return true;   // it is gone for good
     S.seed = saved.seed;
     // a mix saved before 2026-10-01 carries only its first seed
     S.seeds = (Array.isArray(saved.seeds) ? saved.seeds : [saved.seed]).filter(i => byI.has(i));
@@ -2354,7 +2371,11 @@ async function restoreLastMix(saved, { show = true } = {}) {
     $('mixN').textContent = S.mix.length;
     if (show) await showMix();
     if (typeof renderFilterBar === 'function') renderFilterBar();
-  } catch (e) { console.error('[core] restoreLastMix', e); }   // stays on the library view
+    return true;
+  } catch (e) {
+    console.error('[core] restoreLastMix', e);    // stays on the library view
+    return false;                                 // could not be read this time: keep the record
+  }
 }
 
 /* Open the view the window was closed on. Anything that is no longer there (a playlist
@@ -2374,7 +2395,7 @@ async function reopenView(v) {
     return view === 'magic' ? showMagic() : showMix();
   }
   if (view === 'nowplaying') return showNowPlaying();
-  if (view === 'playlist' && v.plex) return showPlexList(v.plex);
+  if (view === 'playlist' && v.plex) return (S.stats && S.stats.plex) ? showPlexList(v.plex) : undefined;
   if (view === 'playlist') {
     const there = [...document.querySelectorAll('#plList li')].some(l => l.dataset.name === v.playlist);
     return there ? showPlaylist(v.playlist) : undefined;
@@ -2383,7 +2404,9 @@ async function reopenView(v) {
     return COLLECTIONS.some(c => c.id === v.coll) ? openCollection(v.coll) : undefined;
   }
   if (view === 'smartlist') {
-    return (v.sl != null && typeof Smart !== 'undefined') ? Smart.open(v.sl) : undefined;
+    if (v.sl == null || typeof Smart === 'undefined') return;
+    const j = await jget('/api/smartlist/list');
+    return (j.smartlists || []).some(x => x.id === v.sl) ? Smart.open(v.sl) : undefined;
   }
   if (view === 'failures') return showFailures();
   if (view !== 'library') return;                           // Diagnostics opens as the library
@@ -2409,10 +2432,12 @@ async function restorePlace() {
   try {
     // A record from before views were kept has only the mix, and it was only ever kept
     // while the mix was on screen: open it, as that version did.
-    try { await restoreLastMix(p.mix, { show: !p.view }); }
-    catch (e) { console.error('[core] restoreLastMix wrapper', e); }
+    let whole = true;      // false when the PC could not be asked: the record is left as it is
+    try { if (!(await restoreLastMix(p.mix, { show: !p.view }))) { whole = false; S.keepMixRecord = true; } }
+    catch (e) { whole = false; S.keepMixRecord = true; console.error('[core] restoreLastMix wrapper', e); }
     try { await reopenView(p.view); }
-    catch (e) { console.error('[core] reopenView', e); }
+    catch (e) { whole = false; console.error('[core] reopenView', e); }
+    S._restoredWhole = whole;
     try {
       const top = Number.isFinite(p.scroll) ? p.scroll : 0;
       const w = $('tableWrap');
@@ -2430,7 +2455,10 @@ async function restorePlace() {
     catch (e) { console.error('[core] title line', e); }
   } finally {
     S.booting = false;
-    noteView();
+    // Written down now only if the start went through. After a start that could not
+    // reach the PC, what is on screen is a fallback, and the next view the person
+    // opens themself is the first thing worth keeping.
+    if (S._restoredWhole) noteView();
   }
 }
 
@@ -5067,7 +5095,6 @@ async function initCore() {
     S.stats = await jgetReady('/api/lib/stats');
   } catch (e) {
     toast('Cannot reach server: ' + e.message, true);
-    S.booting = false; _savedPlace = null;   // nothing was read back, so nothing to protect
     return { ok: false, error: e.message };
   }
 
