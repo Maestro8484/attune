@@ -43,6 +43,9 @@ NO_MODEL = ("The file that reads descriptions is not in this copy of Attune, so 
             "cannot be found by description here.")
 NO_TOKENIZERS = ("This copy of Attune was built without the piece that splits a description "
                  "into words, so songs cannot be found by description here.")
+DAMAGED = ("The file that reads descriptions is damaged in this copy of Attune, so nothing was "
+           "searched. Installing Attune again puts a good one back, and your library and settings "
+           "stay as they are.")
 
 
 def find_files(extra_dirs=()):
@@ -103,13 +106,21 @@ class Describer:
         import onnxruntime as ort
         so = ort.SessionOptions()
         so.log_severity_level = 3
-        sess = ort.InferenceSession(model, sess_options=so, providers=["CPUExecutionProvider"])
+        try:
+            sess = ort.InferenceSession(model, sess_options=so, providers=["CPUExecutionProvider"])
+        except Exception:
+            # a file cut short or changed on disk: onnxruntime's own message is a path and
+            # "Protobuf parsing failed", which tells a person nothing they can do
+            raise RuntimeError(DAMAGED)
         said = (sess.get_modelmeta().custom_metadata_map or {}).get("clap_weights")
         if said != CLAP_WEIGHTS:
             raise RuntimeError(f"The description model in this copy was made from {said or 'unnamed'} "
                                f"weights, and this build's fingerprints come from {CLAP_WEIGHTS}. "
                                "Nothing was searched.")
-        tk = Tokenizer.from_file(tok)
+        try:
+            tk = Tokenizer.from_file(tok)
+        except Exception:
+            raise RuntimeError(DAMAGED)
         tk.enable_truncation(max_length=MAX_TOKENS)
         tk.no_padding()
         self._sess, self._tok = sess, tk

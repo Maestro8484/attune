@@ -92,6 +92,22 @@ def test_a_stub_of_a_model_file_is_not_a_model(tmp_path):
         describe.MODELS_DIR = real_dir
 
 
+def test_a_damaged_model_file_says_what_to_do(tmp_path):
+    """A file cut short passes the size look and used to fail with a sentence that named no
+    next step (ISSUES.md row 165 item 4). It now says the file is damaged and what puts a
+    good one back, and never a path or the library's own jargon."""
+    pytest.importorskip("onnxruntime"); pytest.importorskip("tokenizers")
+    (tmp_path / describe.MODEL_FILE).write_bytes(b"not a model " * 100_000)
+    (tmp_path / describe.TOKENIZER_FILE).write_text("{}", encoding="utf-8")
+    d = describe.Describer(extra_dirs=[str(tmp_path)])
+    assert d.available(True) == (True, "")             # looking at files cannot tell
+    with pytest.raises(RuntimeError) as e:
+        d.vector("calm piano")
+    assert str(e.value) == describe.DAMAGED
+    assert "Installing Attune again" in describe.DAMAGED and str(tmp_path) not in str(e.value)
+    assert not d.loaded()
+
+
 def test_the_real_model_when_it_is_here():
     model, tok = describe.find_files()
     if not model:
