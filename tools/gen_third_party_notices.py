@@ -542,7 +542,7 @@ NATIVE_COMPONENTS = [
     dict(name="CPython", license="PSF-2.0",
          url="https://docs.python.org/3/license.html",
          files=["_internal/python312.dll", "analyzer/_internal/python312.dll",
-                "analyzer/_internal/python3.dll"],
+                "_internal/python3.dll", "analyzer/_internal/python3.dll"],
          license_from=["base:LICENSE.txt"],
          note="The Python runtime itself, frozen into both programs."),
     dict(name="Microsoft Visual C++ runtime",

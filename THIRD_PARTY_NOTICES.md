@@ -33,6 +33,7 @@ python tools/gen_third_party_notices.py --app dist/Attune \
 | [Flask](https://github.com/pallets/flask/) | 3.1.3 | BSD-3-Clause | app | [LICENSE.txt](licenses/flask/LICENSE.txt) |
 | [flatbuffers](https://google.github.io/flatbuffers/) | 25.12.19 | Apache 2.0 | both | [LICENSE](licenses/flatbuffers/LICENSE) |
 | [idna](https://github.com/kjd/idna) | 3.18 | BSD-3-Clause | both | [LICENSE.md](licenses/idna/LICENSE.md) |
+| [ifaddr](https://github.com/pydron/ifaddr) | 0.2.0 | MIT | app | [LICENSE.txt](licenses/ifaddr/LICENSE.txt) |
 | [itsdangerous](https://github.com/pallets/itsdangerous/) | 2.2.0 | BSD License | app | [LICENSE.txt](licenses/itsdangerous/LICENSE.txt) |
 | [Jinja2](https://github.com/pallets/jinja/) | 3.1.6 | BSD License | both | [LICENSE.txt](licenses/jinja2/LICENSE.txt) |
 | [joblib](https://joblib.readthedocs.io) | 1.5.3 | BSD-3-Clause | analyzer | [LICENSE.txt](licenses/joblib/LICENSE.txt) |
@@ -63,10 +64,12 @@ python tools/gen_third_party_notices.py --app dist/Attune \
 | [soundfile](https://github.com/bastibe/python-soundfile) | 0.14.0 | BSD 3-Clause License | analyzer | [LICENSE](licenses/soundfile/LICENSE), [COPYING](licenses/soundfile/_soundfile_data/COPYING) (+1 more) |
 | [soxr](https://github.com/dofuuz/python-soxr) | 1.1.0 | LGPL-2.1-or-later | analyzer | [COPYING.LGPL](licenses/soxr/COPYING.LGPL), [LICENSE-PFFFT.txt](licenses/soxr/LICENSE-PFFFT.txt) (+2 more) |
 | [threadpoolctl](https://github.com/joblib/threadpoolctl) | 3.6.0 | BSD-3-Clause | both | [LICENSE](licenses/threadpoolctl/LICENSE) |
+| [tokenizers](https://github.com/huggingface/tokenizers) | 0.22.2 | Apache Software License | app | [LICENSE](licenses/tokenizers/LICENSE) |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 | both | [LICENSE](licenses/typing-extensions/LICENSE) |
 | [urllib3](https://urllib3.readthedocs.io) | 2.8.0 | MIT | both | [LICENSE.txt](licenses/urllib3/LICENSE.txt) |
 | [watchdog](https://github.com/gorakhargosh/watchdog) | 6.0.0 | Apache-2.0 | app | [AUTHORS](licenses/watchdog/AUTHORS), [COPYING](licenses/watchdog/COPYING) (+1 more) |
 | [Werkzeug](https://github.com/pallets/werkzeug/) | 3.1.9 | BSD-3-Clause | app | [LICENSE.txt](licenses/werkzeug/LICENSE.txt) |
+| [zeroconf](https://github.com/python-zeroconf/python-zeroconf) | 0.154.1 | LGPL-2.1-or-later | app | [COPYING](licenses/zeroconf/COPYING) |
 
 
 Two of those labels come straight from the package's own metadata and are narrower than the real terms:
@@ -165,6 +168,7 @@ No Python metadata describes these. Each one names the file it was observed as, 
 - Upstream: https://docs.python.org/3/license.html
 - Observed as: `_internal/python312.dll  (6,945,272 bytes, sha256 9a0e3435aaa680d8)`
 - Observed as: `analyzer/_internal/python312.dll  (6,945,272 bytes, sha256 9a0e3435aaa680d8)`
+- Observed as: `_internal/python3.dll  (70,376 bytes, sha256 fb975a606e7fbf74)`
 - Observed as: `analyzer/_internal/python3.dll  (70,376 bytes, sha256 fb975a606e7fbf74)`
 - The Python runtime itself, frozen into both programs.
 - License text: [LICENSE.txt](licenses/cpython/LICENSE.txt)
@@ -245,6 +249,14 @@ Attune's own code is MIT, but a few files carry a port of somebody else's work. 
 - attribution still in the shipped file: "Music Assistant's Sonic Analysis provider" in _internal/attune/src/models/earfeel.json
 - earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, Heat, Voice and Grain), each computed from a pair of short text descriptions. The approach and the starting pairs are from Music Assistant's Sonic Analysis provider; the file names that source in its own `source` field. The numbers in the file were computed on the author's machine and the code that reads it is Attune's own, MIT.
 - License text: [LICENSE](licenses/music-assistant-sonic-analysis-prompt-pairs/LICENSE)
+
+### RoBERTa tokenizer vocabulary
+
+- License: **MIT**
+- Upstream: https://huggingface.co/FacebookAI/roberta-base
+- _internal/attune/src/models/clap_text_tokenizer.json  (3,558,802 bytes, sha256 4fd1d86b4f5b53f4)
+- clap_text_tokenizer.json is the word-piece vocabulary the text half of the listening model was trained with: the roberta-base vocabulary, as the laion/larger_clap_music release publishes it, written out as one file by the tokenizers package. It turns a typed description into the numbers the model reads. The code that uses it is Attune's own, MIT.
+- License text: [LICENSE](licenses/roberta-tokenizer-vocabulary/LICENSE)
 
 ## What the generator could not account for
 

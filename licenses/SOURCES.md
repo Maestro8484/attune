@@ -13,6 +13,8 @@ The generator itself never touches the network. It checks these files exist and 
 | `hugging-face-transformers-log-mel-front-end` | `LICENSE` | https://www.apache.org/licenses/LICENSE-2.0.txt | 2026-09-20 | Apache-2.0, for the port of Transformers code in src/embed_onnx.py. |
 | `hugging-face-transformers-checkpoint-key-renaming` | `LICENSE` | https://www.apache.org/licenses/LICENSE-2.0.txt | 2026-09-20 | Apache-2.0, for the port of Transformers code in src/embed.py. The same text as the row above, retrieved with it and placed in this folder on 2026-10-02. |
 | `music-assistant-sonic-analysis-prompt-pairs` | `LICENSE` | https://raw.githubusercontent.com/music-assistant/server/dev/LICENSE | 2026-12-19 | Apache-2.0, Music Assistant's own copy, for the prompt pairs behind src/models/earfeel.json. |
+| `tokenizers` | `LICENSE` | https://raw.githubusercontent.com/huggingface/tokenizers/main/LICENSE | 2026-12-22 | The tokenizers wheel declares Apache-2.0 but ships no text. |
+| `roberta-tokenizer-vocabulary` | `LICENSE` | https://raw.githubusercontent.com/facebookresearch/fairseq/main/LICENSE | 2026-12-22 | MIT, fairseq's own copy, for the roberta-base vocabulary in src/models/clap_text_tokenizer.json. roberta-base is MIT per its model card, checked the same day, and fairseq is the project that published it. |
 | `sqlite` | `PUBLIC-DOMAIN-NOTE.txt` | written by this project, recording https://www.sqlite.org/copyright.html | 2026-09-20 | SQLite has no licence to reproduce. This is a note saying so, not a licence. |
 
 Everything else under `licenses/` is generated. Do not edit it by hand; re-run the generator instead.
