@@ -771,7 +771,14 @@ def register(app, ctx):
         if describer is None or describe_mod is None:
             return False, "Songs cannot be found by description in this copy of Attune."
         try:
-            return describer.available(bool(getattr(eng, "trained_fingerprints", False)))
+            ok, why = describer.available(bool(getattr(eng, "trained_fingerprints", False)))
+            # A library with nothing scanned has no fingerprints of either kind, and it says
+            # nothing about which kind it holds until the first one is written. Telling its
+            # owner the fingerprints are "the earlier kind" would send them to a Preferences
+            # row that is not shown for an empty library.
+            if not ok and why == describe_mod.NOT_TRAINED and not any(lib.analyzed):
+                return False, describe_mod.NO_SONGS
+            return ok, why
         except Exception:                 # /api/lib/stats, which the window needs to start
             return False, "Songs cannot be found by description in this copy of Attune."
 

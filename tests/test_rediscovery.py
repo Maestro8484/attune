@@ -59,13 +59,20 @@ def test_rank_is_nearest_first_and_can_be_held_to_some_rows():
 
 def test_available_says_why_not(tmp_path):
     d = describe.Describer(extra_dirs=[str(tmp_path)])
-    ok, why = d.available(False)
-    assert not ok and why == describe.NOT_TRAINED          # the earlier kind of fingerprint, whatever files exist
     real_dir = describe.MODELS_DIR
     describe.MODELS_DIR = str(tmp_path / "nothing-here")
     try:
         ok, why = describe.Describer(extra_dirs=[str(tmp_path)]).available(True)
         assert not ok and why == describe.NO_MODEL
+        # what this copy lacks is said before what the library lacks: nobody should move a
+        # whole library to the newer fingerprints only to learn the file was never here
+        ok, why = describe.Describer(extra_dirs=[str(tmp_path)]).available(False)
+        assert not ok and why == describe.NO_MODEL
+        here = tmp_path / "with-files"; here.mkdir()
+        (here / describe.MODEL_FILE).write_bytes(b"0" * 1_000_001)
+        (here / describe.TOKENIZER_FILE).write_text("{}", encoding="utf-8")
+        ok, why = describe.Describer(extra_dirs=[str(here)]).available(False)
+        assert not ok and why == describe.NOT_TRAINED      # the files are here, the library is the earlier kind
         with pytest.raises(RuntimeError):
             describe.Describer(extra_dirs=[str(tmp_path)]).vector("calm piano")
     finally:
@@ -205,7 +212,7 @@ class StandIn:
         return np.asarray(self.eng_holder["eng"].X[int(text.split()[-1])], np.float32)
 
 
-def _client(tmp_path_factory, trained):
+def _client(tmp_path_factory, trained, empty=False):
     mp = pytest.MonkeyPatch()
     tmp = tmp_path_factory.mktemp("rediscovery")
     cfg_home = tmp / "config"; cfg_home.mkdir()
@@ -213,7 +220,12 @@ def _client(tmp_path_factory, trained):
     mp.setenv("APPDATA", str(cfg_home)); mp.setenv("XDG_CONFIG_HOME", str(cfg_home))
     mp.setenv("ATTUNE_ENV", str(empty_env))
     lib = tmp / "library"; lib.mkdir()
-    dbp = build_db(str(lib))
+    if empty:                      # a first run: the library exists and nothing is scanned
+        import db as dbm
+        dbp = os.path.join(str(lib), "empty.db")
+        dbm.connect(dbp).close()
+    else:
+        dbp = build_db(str(lib))
     if trained:
         con = sqlite3.connect(dbp)
         con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('clap_weights', ?)", (TRAINED,))
@@ -228,7 +240,8 @@ def _client(tmp_path_factory, trained):
         appmod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(appmod)
         stand_in = StandIn(holder)
-        fake = types.SimpleNamespace(Describer=lambda extra_dirs=(): stand_in, rank=describe.rank)
+        fake = types.SimpleNamespace(Describer=lambda extra_dirs=(): stand_in, rank=describe.rank,
+                                     NOT_TRAINED=describe.NOT_TRAINED, NO_SONGS=describe.NO_SONGS)
         appmod._load_describe = lambda: fake
         real_load = appmod._load_hybrid
 
@@ -318,6 +331,20 @@ def test_a_failure_reaches_the_window_as_a_sentence_never_a_path_or_a_crash(trai
     assert r.status_code == 500 and "somewhere" not in r.get_json()["error"]
     r = trained.get("/api/lib/tracks?describe=wrong+size")       # a model that is not this library's
     assert r.status_code == 500 and "does not match" in r.get_json()["error"]
+
+
+def test_a_library_with_nothing_scanned_is_told_to_scan_first(tmp_path_factory):
+    """A first run. The library says nothing about its fingerprints because it has none, and
+    it must not be told they are "the earlier kind" (cold read 2026-12-23)."""
+    c = _client(tmp_path_factory, False, empty=True)
+    try:
+        d = c.get("/api/lib/stats").get_json()["describe"]
+        assert d["ok"] is False and d["why"] == describe.NO_SONGS
+        r = c.get("/api/lib/tracks?describe=calm+piano")
+        assert r.status_code == 409 and r.get_json()["error"] == describe.NO_SONGS
+        assert c._stand_in.asked == []
+    finally:
+        c._mp.undo()
 
 
 def test_the_earlier_kind_of_library_is_told_why(earlier):

@@ -105,8 +105,8 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 - **Recipes.** Save a set of mix settings under a name and use it again.
 - **Auto-Playlists.** Rules instead of a starting song: artist, genre, year, rating, play count, Earfeel and more.
 - **Describe it.** Type what you want to hear instead of a name: calm instrumental piano, driving rock. Attune lists the songs in your library that sound most like the words, and a mix starts from any of them.
-- **Rediscover.** The songs you rated 4 stars or more, or loved, and have not played in a year, as a list and as a switch that keeps every mix to them.
-- **Only songs where.** Hold a mix to a span of years, to songs you rated so many stars or more, to some of your genres, to one end of an Earfeel sensation (driving, bright, fiery, sung, wood, or their opposites), to favorites you have not played in a year, or to the rules of an auto-playlist. Attune picks the closest songs that pass, and counts how many do before you make the mix.
+- **Rediscover.** The songs you rated 4 stars or more, or loved, and have not played in Attune in a year, as a list and as a switch that keeps every mix to them.
+- **Only songs where.** Hold a mix to a span of years, to songs you rated so many stars or more, to some of your genres, to one end of an Earfeel sensation (driving, bright, fiery, sung, wood, or their opposites), to favorites you have not played in a year, or to the rules of an auto-playlist. Attune picks the closest songs that pass, and counts how many do before you make the mix. The Earfeel choices are there for a library on the current kind of sound fingerprint.
 - **The list is the playlist.** Every mix, queue and playlist is numbered in play order.
   Drag songs to re-order them, then **Play**, **Save as new** or **Save** from the bar above
   the list, or send it from the **SEND TO** bar beneath it: **Plex playlist** or

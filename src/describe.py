@@ -37,6 +37,8 @@ IDLE_SECONDS = 600       # the model is about half a gigabyte in memory; let it 
 NOT_TRAINED = ("This library's sound fingerprints are the earlier kind, which were never "
                "matched to words. Preferences, Library, Sound fingerprints moves a library "
                "across; after that it can be searched by description.")
+NO_SONGS = ("No song in this library has a sound fingerprint yet. Scan your music first; "
+            "after that, songs can be found by description.")
 NO_MODEL = ("The file that reads descriptions is not in this copy of Attune, so songs "
             "cannot be found by description here.")
 NO_TOKENIZERS = ("This copy of Attune was built without the piece that splits a description "
@@ -75,8 +77,9 @@ class Describer:
     def available(self, trained_fingerprints):
         """(True, "") when a description can be searched for in this library with this
         build, else (False, the sentence that says why). Cheap: looks at files only."""
-        if not trained_fingerprints:
-            return False, NOT_TRAINED
+        # What this copy lacks is said before what the library lacks: moving a library to the
+        # newer fingerprints takes about 1.6 seconds a song, and nobody should spend that
+        # only to learn afterwards that the description file was never here.
         model, tok = find_files(self.extra_dirs)
         if not model:
             return False, NO_MODEL
@@ -84,6 +87,8 @@ class Describer:
             import tokenizers  # noqa: F401
         except ImportError:
             return False, NO_TOKENIZERS
+        if not trained_fingerprints:
+            return False, NOT_TRAINED
         return True, ""
 
     # ------------------------------------------------------------------ the model

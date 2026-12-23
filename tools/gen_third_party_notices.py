@@ -618,18 +618,21 @@ VENDORED_SOURCE = [
          marker="Music Assistant's Sonic Analysis provider",
          note="earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, "
               "Heat, Voice and Grain), each computed from a pair of short text descriptions. "
-              "The approach and the starting pairs are from Music Assistant's Sonic Analysis "
+              "The approach and the ten descriptions, used word for word with the two ends of "
+              "Voice swapped, are from Music Assistant's Sonic Analysis "
               "provider; the file names that source in its own `source` field. The numbers in "
               "the file were computed on the author's machine and the code that reads it is "
               "Attune's own, MIT."),
-    dict(name="RoBERTa tokenizer vocabulary", license="MIT",
+    dict(name="RoBERTa tokenizer vocabulary", license="MIT and Modified MIT License (OpenAI)",
          url="https://huggingface.co/FacebookAI/roberta-base",
          files=["_internal/attune/src/models/clap_text_tokenizer.json"],
          note="clap_text_tokenizer.json is the word-piece vocabulary the text half of the "
               "listening model was trained with: the roberta-base vocabulary, as the "
               "laion/larger_clap_music release publishes it, written out as one file by the "
               "tokenizers package. It turns a typed description into the numbers the model "
-              "reads. The code that uses it is Attune's own, MIT."),
+              "reads. The roberta-base vocabulary is the word-piece vocabulary OpenAI published "
+              "with GPT-2 (fairseq's own notes call it the GPT-2 BPE), so OpenAI's notice is "
+              "kept beside Facebook's. The code that uses it is Attune's own, MIT."),
 ]
 
 
@@ -679,6 +682,11 @@ HAND_PLACED = [
          why="MIT, fairseq's own copy, for the roberta-base vocabulary in "
              "src/models/clap_text_tokenizer.json. roberta-base is MIT per its model card, "
              "checked the same day, and fairseq is the project that published it."),
+    dict(slug="roberta-tokenizer-vocabulary", file="LICENSE-gpt-2", retrieved="2026-12-23",
+         source="https://raw.githubusercontent.com/openai/gpt-2/master/LICENSE",
+         why="Modified MIT License, OpenAI's own copy. The roberta-base vocabulary is the "
+             "GPT-2 word-piece vocabulary (fairseq's examples/roberta/README.pretraining.md "
+             "calls it the GPT-2 BPE), so its notice is kept with the file that carries it."),
     dict(slug="sqlite", file="PUBLIC-DOMAIN-NOTE.txt", retrieved="2026-09-20",
          source="written by this project, recording https://www.sqlite.org/copyright.html",
          why="SQLite has no licence to reproduce. This is a note saying so, not a licence."),

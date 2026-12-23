@@ -247,16 +247,16 @@ Attune's own code is MIT, but a few files carry a port of somebody else's work. 
 - Upstream: https://github.com/music-assistant/server
 - _internal/attune/src/models/earfeel.json  (55,032 bytes, sha256 1a27f98f425b9e1c)
 - attribution still in the shipped file: "Music Assistant's Sonic Analysis provider" in _internal/attune/src/models/earfeel.json
-- earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, Heat, Voice and Grain), each computed from a pair of short text descriptions. The approach and the starting pairs are from Music Assistant's Sonic Analysis provider; the file names that source in its own `source` field. The numbers in the file were computed on the author's machine and the code that reads it is Attune's own, MIT.
+- earfeel.json holds five directions in the fingerprint's space (Pulse, Glow, Heat, Voice and Grain), each computed from a pair of short text descriptions. The approach and the ten descriptions, used word for word with the two ends of Voice swapped, are from Music Assistant's Sonic Analysis provider; the file names that source in its own `source` field. The numbers in the file were computed on the author's machine and the code that reads it is Attune's own, MIT.
 - License text: [LICENSE](licenses/music-assistant-sonic-analysis-prompt-pairs/LICENSE)
 
 ### RoBERTa tokenizer vocabulary
 
-- License: **MIT**
+- License: **MIT and Modified MIT License (OpenAI)**
 - Upstream: https://huggingface.co/FacebookAI/roberta-base
 - _internal/attune/src/models/clap_text_tokenizer.json  (3,558,802 bytes, sha256 4fd1d86b4f5b53f4)
-- clap_text_tokenizer.json is the word-piece vocabulary the text half of the listening model was trained with: the roberta-base vocabulary, as the laion/larger_clap_music release publishes it, written out as one file by the tokenizers package. It turns a typed description into the numbers the model reads. The code that uses it is Attune's own, MIT.
-- License text: [LICENSE](licenses/roberta-tokenizer-vocabulary/LICENSE)
+- clap_text_tokenizer.json is the word-piece vocabulary the text half of the listening model was trained with: the roberta-base vocabulary, as the laion/larger_clap_music release publishes it, written out as one file by the tokenizers package. It turns a typed description into the numbers the model reads. The roberta-base vocabulary is the word-piece vocabulary OpenAI published with GPT-2 (fairseq's own notes call it the GPT-2 BPE), so OpenAI's notice is kept beside Facebook's. The code that uses it is Attune's own, MIT.
+- License text: [LICENSE](licenses/roberta-tokenizer-vocabulary/LICENSE), [LICENSE-gpt-2](licenses/roberta-tokenizer-vocabulary/LICENSE-gpt-2)
 
 ## What the generator could not account for
 
