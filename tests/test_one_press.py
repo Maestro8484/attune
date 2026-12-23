@@ -220,20 +220,20 @@ def test_a_press_that_makes_no_mix_leaves_the_filter_as_it_was():
     js = open(STUDIO_JS, encoding="utf-8").read()
     body = js[js.index("async function ruleMix("):js.index("function rediscoverMix(")]
     # nothing passes: said, and the filter is not touched (the return comes before setFilter)
-    assert body.index("if (j.i == null) {") < body.index("return toast(say ||") < body.index("setFilter(f);")
+    assert body.index("if (j.i == null) {") < body.index("return offer(say ||") < body.index("setFilter(f);")
     # the mix failed: back to the filter that was there
     assert body.index("} else {") < body.index("setFilter(was);")
     # songs pass but too few for a mix (one favorite waiting, 2026-12-23): the mix on screen
     # is never replaced by an empty list, and the press says why
     assert "const o = { unlessEmpty: true };" in body and "await doMix(j.i, o);" in body
-    assert "if (o.empty) toast(few ||" in body
+    assert "if (o.empty) {" in body and "offer(say.msg, say.links);" in body
     mixfrom = js[js.index("async function mixFrom("):js.index("function noteStop(")]
     keeps = mixfrom.index("if (held && !(j.tracks || []).some(x => x.i !== seedI))")
     assert keeps < mixfrom.index("S.seed = seedI;") and keeps < mixfrom.index("S.mix = ")
     # Rediscover with favorites that were all played lately says that, not "go and love songs"
-    assert "return ruleMix({ redisc: true }, rediscoverNone, null," in js
+    assert "return ruleMix({ redisc: true }, rediscoverNone, null, i => ({" in js
     none = js[js.index("async function rediscoverNone("):js.index("const FEEL_FAR_LOW")]
-    assert "played " in none and "/api/mix/leaves?" in none and "field: 'loved'" in none
+    assert "played " in none and "/api/mix/leaves?" in none and "JSON.stringify(FAVORITES)" in none
     # music starts only for the mix this press made
     assert "S.mix !== before && S.mix.length && S.mix[0] === j.i" in body
     words = js[js.index("async function describeMix("):js.index("async function ruleMix(")]
@@ -250,3 +250,37 @@ def test_the_describe_hint_fits_the_box_and_its_examples_leave_with_describe():
     assert "S.describe ? 'Describe a sound' :" in paint
     assert "$('q').title = S.describe ?" in paint
     assert paint.index("delete $('q').dataset.tip;") > paint.index("$('q').title = ")
+
+
+def test_a_one_press_notice_is_not_red_and_carries_a_link():
+    """Joe 2026-12-23: "there shoudl be no red error mesages such as "not enough ___ (rated,
+    etc) songs to do ____" - if an error message or notice is warranted, give clickable link
+    to resolve the matter (help) and or link to skip requisites and see results even if they
+    are poor or sparse." So the notices of the three one-press mixes go through offer(), in
+    the ordinary colour, each with a link that fixes the cause or one that mixes anyway."""
+    with open(STUDIO_JS, encoding="utf-8") as fh:
+        js = fh.read()
+    offer = js[js.index("function offer(msg, links) {"):js.index("/* ---", js.index("function offer(msg, links) {"))]
+    assert "t.className = 'toast ask'" in offer and "err" not in offer
+    body = js[js.index("async function ruleMix("):js.index("async function mixAnyway(")]
+    words = js[js.index("async function describeMix("):js.index("async function ruleMix(")]
+    none = js[js.index("async function rediscoverNone("):js.index("const FEEL_FAR_LOW")]
+    # the only red left in the three is a real failure of the request itself
+    for part in (body, words, none):
+        for line in part.splitlines():
+            if "toast(" in line and ", true)" in line:
+                assert "toast(e.message, true)" in line, line
+    # no music: a link to where the folder is added
+    assert "label: 'Open Preferences', run: () => Prefs.open()" in body
+    # too few pass: a link that mixes from the nearest song anyway
+    assert "label: 'Mix from the nearest song anyway'" in body and "mixAnyway(j.i," in body
+    # Rediscover: where to rate, and a mix anyway, for each way it can come up empty
+    assert "label: 'Rate songs in Library'" in none
+    assert "mixAnywayFrom(UNPLAYED_A_YEAR," in none and "mixAnywayFrom(FAVORITES," in none
+    assert "label: 'Mix from one of them anyway'" in js
+    # the mix made anyway never leaves an empty list: one song alone plays by itself
+    anyway = js[js.index("async function mixAnyway("):js.index("async function mixAnywayFrom(")]
+    assert "const o = { unlessEmpty: true };" in anyway and "Player.playList([i], 0)" in anyway
+    with open(os.path.join(ROOT, "web", "static", "studio.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    assert ".toast.ask { pointer-events:auto;" in css

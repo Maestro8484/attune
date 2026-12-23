@@ -772,6 +772,12 @@ td.c-title .tune { float:right; display:none; gap:3px; margin-left:8px; }
      (it sat over the bottom rows for 3.2s after every single action) */
   pointer-events:none; }
 .toast.err { border-color:var(--err); color:var(--err); }
+/* a notice with links (offer() in studio.js): the one toast that takes clicks */
+.toast.ask { pointer-events:auto; max-width:min(760px, 92vw); line-height:1.5; }
+.toast .tlink { margin-left:12px; padding:0; border:0; background:none; font:inherit; cursor:pointer;
+  color:var(--accent); text-decoration:underline; }
+.toast .tclose { margin-left:14px; padding:0 4px; border:0; background:none; font:inherit; cursor:pointer;
+  color:var(--muted); }
 .why { position:fixed; z-index:70; background:var(--panel); border:1px solid var(--line);
   border-radius:10px; padding:12px 14px; box-shadow:0 12px 36px #0009; max-width:340px; }
 .why h4 { margin:0 0 8px; font-size:13px; }

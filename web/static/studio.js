@@ -185,6 +185,24 @@ function toast(msg, err) {
   t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 3200);
 }
+/* A notice that carries links, in the ordinary colour. Joe 2026-12-23: no red "not enough
+   songs to do that" messages; a notice gives a link that resolves the matter and, or, a
+   link that skips what was missing and shows the result even if it is sparse. `links` is a
+   list of { label, title, run }. It stays until a link or its x is pressed, or 20 seconds. */
+function offer(msg, links) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'toast ask'; t.hidden = false;
+  const add = (label, title, cls, run) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = label;
+    if (title) b.title = title;
+    b.onclick = () => { t.hidden = true; if (run) run(); };
+    t.appendChild(b);
+  };
+  for (const l of links || []) add(l.label, l.title || '', 'tlink', l.run);
+  add('x', 'Put this notice away', 'tclose', null);
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 20000);
+}
 
 /* ------------------------------------------------------------------ hot pool reload
    scanjob's own docstring used to end with "tracks this job adds only become mixable
@@ -2385,7 +2403,7 @@ function bestFew(rows, n) {
 /* Words to a mix: the description in the search box becomes a mix that starts playing. */
 async function describeMix() {
   const said = $('q').value.trim();
-  if (!S.describe || !said) return toast('Turn Describe on and type what you want to hear first', true);
+  if (!S.describe || !said) return offer('Type what you want to hear in the search box first, with Describe on.', [{ label: 'Turn Describe on', run: () => { setDescribe(true); $('q').focus(); } }]);
   if (onePressBusy) return toast('Still making the last mix: press again when it is on screen');
   onePressBusy = true;
   try {
@@ -2397,7 +2415,7 @@ async function describeMix() {
     let j;
     try { j = await jget('/api/lib/tracks?' + p); } catch (e) { return toast(e.message, true); }
     const seeds = bestFew(j.rows, WORDS_SEEDS);
-    if (!seeds.length) return toast('No song here to compare with that description, so there is nothing to make a mix from', true);
+    if (!seeds.length) return offer('No song here to compare with that description, so there is nothing to make a mix from.');
     const before = S.mix;
     // one artist only, or an engine that cannot aim between songs: a mix from the best match
     if (seeds.length < 2 || (S.stats && S.stats.engine === 'musicip')) await doMix(seeds[0]);
@@ -2416,8 +2434,8 @@ async function describeMix() {
    the mix that was on screen is put back, never left replaced by an empty list. */
 async function ruleMix(filter, none, startRules, few) {
   if (S.stats && !(S.stats.songs || 0)) {
-    return toast('No music to mix yet. Add your music folder in Preferences, then press '
-                 + 'Rescan library.', true);
+    return offer('No music to mix yet. Add your music folder in Preferences, then press '
+                 + 'Rescan library.', [{ label: 'Open Preferences', run: () => Prefs.open() }]);
   }
   if (onePressBusy) return toast('Still making the last mix: press again when it is on screen');
   onePressBusy = true;
@@ -2440,7 +2458,8 @@ async function ruleMix(filter, none, startRules, few) {
     } catch (e) { return toast(e.message, true); }
     if (j.i == null) {
       const say = typeof none === 'function' ? await none() : none;
-      return toast(say || 'No song passes that, so there is nothing to make a mix from', true);
+      if (say && typeof say === 'object') return offer(say.msg, say.links);
+      return offer(say || 'No song passes that, so there is nothing to make a mix from.');
     }
     setFilter(f);
     const before = S.mix;
@@ -2454,14 +2473,52 @@ async function ruleMix(filter, none, startRules, few) {
       toast(`Mixes now pick only: ${filterWords(f)}. The x beside those words in the top bar lets any song in again`);
     } else {
       setFilter(was);                // no mix came of it: the filter goes back to what it was
-      if (o.empty) toast(few || 'Too few songs pass that to make a mix from, so nothing was changed', true);
+      if (o.empty) {
+        const words = filterWords(f);
+        const say = few ? few(j.i) : {
+          msg: `Too few songs pass "${words}" to fill a mix, so nothing was changed.`,
+          links: [{ label: 'Mix from the nearest song anyway',
+            title: 'One mix that starts from the song nearest to it and picks from all your songs',
+            run: () => mixAnyway(j.i, `A mix from the song nearest to "${words}", picked from all your songs`) }] };
+        offer(say.msg, say.links);
+      }
     }
   } finally { onePressBusy = false; }
 }
+/* The "anyway" link of a notice: one mix from that song, not held to the rule that came up
+   short, so there is something to hear even when it is not what was asked for. When only
+   the one song comes of it, that song plays by itself. */
+async function mixAnyway(i, said) {
+  if (onePressBusy) return toast('Still making the last mix: press again when it is on screen');
+  onePressBusy = true;
+  try {
+    const before = S.mix;
+    const o = { unlessEmpty: true };
+    await doMix(i, o);
+    if (S.mix !== before && S.mix.length) { Player.playList(S.mix, 0); toast(said); }
+    else if (o.empty) { Player.playList([i], 0); toast('Only this one song came of it, so it is playing by itself'); }
+  } finally { onePressBusy = false; }
+}
+/* The same, from a starting song picked among the songs that pass `rules`. */
+async function mixAnywayFrom(rules, said, nothing) {
+  const p = new URLSearchParams();
+  if (curCollection) p.set('collection', curCollection);
+  p.set('rules', JSON.stringify(rules));
+  let j;
+  try { j = await jget('/api/recipe/genius_seed?' + p); } catch (e) { return toast(e.message, true); }
+  if (j.i == null) return offer(nothing);
+  return mixAnyway(j.i, said);
+}
+const FAVORITES = { match: 'any', conditions: [
+  { field: 'rating', op: 'gte', value: 4 }, { field: 'loved', op: 'is', value: true }] };
+const UNPLAYED_A_YEAR = { match: 'all', conditions: [
+  { field: 'last_played', op: 'not_in_last_days', value: 365 }] };
 function rediscoverMix() {
-  return ruleMix({ redisc: true }, rediscoverNone, null,
-    'Too few of your favorites are waiting to be rediscovered to make a mix from, so '
-    + 'nothing was changed. Rate a few more songs 4 stars or more, or mark them loved.');
+  return ruleMix({ redisc: true }, rediscoverNone, null, i => ({
+    msg: 'Too few of your favorites are waiting to be rediscovered to fill a mix, so nothing was changed.',
+    links: [{ label: 'Mix from one of them anyway',
+      title: 'One mix that starts from a favorite you have not played in a year and picks from all your songs',
+      run: () => mixAnyway(i, 'A mix from a favorite you have not played in a year, picked from all your songs') }] }));
 }
 /* Why Rediscover has nothing: no favorites at all, or favorites that were all played in
    the last year. A newcomer who loves songs while listening is in the second case, and
@@ -2471,16 +2528,28 @@ async function rediscoverNone() {
   try {
     const p = new URLSearchParams();
     if (curCollection) p.set('collection', curCollection);
-    p.set('rules', JSON.stringify({ match: 'any', conditions: [
-      { field: 'rating', op: 'gte', value: 4 }, { field: 'loved', op: 'is', value: true }] }));
+    p.set('rules', JSON.stringify(FAVORITES));
     n = (await jget('/api/mix/leaves?' + p)).leaves || 0;
   } catch (e) { /* the plain sentence below still holds */ }
   if (n) {
-    return `Nothing to rediscover yet. Your ${n} favorite${n === 1 ? ' was' : 's were all'} played `
-      + 'here in the last year, and a favorite comes up once it has gone a year unplayed.';
+    return {
+      msg: `Nothing to rediscover yet. Your ${n} favorite${n === 1 ? ' was' : 's were all'} played `
+        + 'here in the last year, and a favorite comes up once it has gone a year unplayed.',
+      links: [{ label: n === 1 ? 'Mix from it anyway' : 'Mix from a favorite anyway',
+        title: 'One mix that starts from a favorite, played lately or not, and picks from all your songs',
+        run: () => mixAnywayFrom(FAVORITES, 'A mix from one of your favorites, played lately or not',
+          'No favorite could be started from.') }] };
   }
-  return 'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
-    + 'ones you have not played here in the last year are what this mixes from.';
+  return {
+    msg: 'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
+      + 'ones you have not played here in the last year are what this mixes from.',
+    links: [
+      { label: 'Rate songs in Library', title: 'Opens your Library: click the stars in the Rating column, or right-click a song and choose Love',
+        run: () => { const l = document.querySelector('#tree li[data-view="library"]'); if (l) l.click(); } },
+      { label: 'Mix from songs not played in a year anyway',
+        title: 'One mix that starts from a song you have not played here in a year, rated or not, and picks from all your songs',
+        run: () => mixAnywayFrom(UNPLAYED_A_YEAR, 'A mix from a song you have not played here in a year, rated or not',
+          'Every song here was played in the last year.') }] };
 }
 /* The mix is held to the third of the library at that end, the same third the choice in
    Options keeps to. The starting song comes from the far tenth of it, so the song the mix
