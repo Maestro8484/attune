@@ -75,6 +75,9 @@ def main(argv=None):
                          "did not put there. Read the refusal before reaching for this.")
     ap.add_argument("--skip-zip", action="store_true",
                     help="Installer and checksums only (the zip is the slow part)")
+    ap.add_argument("--no-describe", action="store_true",
+                    help="Package a build that lacks the 501 MB description model. "
+                         "Without this flag such a build is refused.")
     args = ap.parse_args(argv)
 
     version = build_installer.read_version()
@@ -97,6 +100,7 @@ def main(argv=None):
     build_installer.assert_build_is_this_version(dist, version)
     build_installer.assert_no_database(dist)
     build_installer.assert_no_numba_cache(dist)
+    build_installer.assert_has_description_model(dist, allow_missing=args.no_describe)
     os.makedirs(out, exist_ok=True)
 
     artifacts = []

@@ -163,12 +163,14 @@ GUI_DATA = [
     ("src/models/clap_text_tokenizer.json",   "attune/src/models"),
 ]
 
-# The text half of the listening model, 501 MB, not kept in the repository. It goes into the
-# window's bundle only when the file is on disk, and the build says which way it went. A
-# build without it still starts and still does everything else: the Describe switch then
-# says the file is missing, and the same file dropped into the settings folder's models\
-# folder turns it on (src/describe.py looks there first).
+# The text half of the listening model, 501 MB, not kept in the repository. Since 0.3.0 it
+# travels inside the program, so a build without it is refused (check_text_model below)
+# unless --no-describe says the lack is meant. A build without it still starts and still
+# does everything else: the Describe switch then says the file is missing, and the same
+# file dropped into the settings folder's models folder turns it on (src/describe.py looks
+# there first).
 GUI_TEXT_MODEL = ("src/models/clap_text.onnx", "attune/src/models")
+TEXT_MODEL_MIN_BYTES = 400_000_000      # the real file is 501,431,680; a stub or a cut copy is not it
 
 # imported dynamically / not statically visible (watchdog picks its platform backend
 # by conditional import; autoscan.py itself is loaded by file path)
@@ -255,10 +257,38 @@ def _pyinstaller(name, entry, data, hidden, collect_all, exclude, distpath,
         raise SystemExit(f"[build] {name} FAILED (rc={rc})")
 
 
+def check_text_model(allow_no_describe):
+    """Refuse a window build that lacks the description model, BEFORE anything is deleted.
+
+    Until 0.3.0 the build only printed which way it went, so a release cut from a clean
+    second copy of the code (as 0.2.5 was) would have gone out without Describe and nothing
+    would have stopped it (ISSUES.md row 165 item 1). The file is gitignored and 501 MB:
+    a fresh clone or a git worktree never has it."""
+    path = os.path.join(ATT, GUI_TEXT_MODEL[0])
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    if size >= TEXT_MODEL_MIN_BYTES:
+        return
+    if allow_no_describe:
+        print(f"[build] --no-describe: building WITHOUT {GUI_TEXT_MODEL[0]}. The Describe "
+              f"switch in this build says the file is missing. Do not publish it as a "
+              f"version that has Describe.")
+        return
+    found = f"is {size:,} bytes, which is not the whole file" if size else "is missing"
+    raise SystemExit(
+        f"[build] REFUSING to build: {GUI_TEXT_MODEL[0]} {found}. NOTHING has been "
+        f"deleted or changed.\n"
+        f"[build]   looked in: {path}\n"
+        f"[build] It is the 501 MB file that reads a description in words (Describe). It "
+        f"is not kept in the repository, so a fresh clone or a git worktree never has it: "
+        f"copy src/models/clap_text.onnx in from the main checkout (docs/RELEASING.md, "
+        f"step 2).\n"
+        f"[build] To build without Describe on purpose, pass --no-describe.")
+
+
 def build_gui(dist, work):
     data = list(GUI_DATA)
     text_model = os.path.join(ATT, GUI_TEXT_MODEL[0])
-    if os.path.exists(text_model) and os.path.getsize(text_model) > 1_000_000:
+    if os.path.exists(text_model) and os.path.getsize(text_model) >= TEXT_MODEL_MIN_BYTES:
         data.append(GUI_TEXT_MODEL)
         print(f"[build] the description model is in this build: {GUI_TEXT_MODEL[0]}, "
               f"{os.path.getsize(text_model) / 1e6:.0f} MB")
@@ -429,6 +459,10 @@ def main(argv=None):
     ap.add_argument("--no-ffmpeg", action="store_true",
                     help="build the analyzer without desktop/ffbin/ffmpeg.exe. About 7%% "
                          "of real mp3 files will not analyze. Never ship the result.")
+    ap.add_argument("--no-describe", action="store_true",
+                    help="build the window without src/models/clap_text.onnx, the 501 MB "
+                         "file that reads descriptions. The Describe switch then says the "
+                         "file is missing.")
     a = ap.parse_args(argv)
     if a.gui_only and a.analyzer_only:
         raise SystemExit("[build] --gui-only and --analyzer-only are opposites; pick one")
@@ -452,6 +486,8 @@ def main(argv=None):
     # does not build the analyzer, so it does not need ffmpeg.
     if not a.gui_only:
         check_inputs(a.no_ffmpeg)
+    if not a.analyzer_only:
+        check_text_model(a.no_describe)
 
     if not a.analyzer_only:
         with preserve_analyzer(dist, a.gui_only):

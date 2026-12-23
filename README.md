@@ -47,7 +47,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 
 ## Get it
 
-1. Download **AttuneSetup-0.2.6.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
+1. Download **AttuneSetup-0.3.0.exe** from the [Releases page](https://github.com/Maestro8484/attune/releases).
    It's a big download, about 450 MB, and it takes about 900 MB of disk once installed.
 2. Run it. It installs for you alone, in your own user folder, so Windows won't ask for an
    administrator password.
@@ -64,7 +64,7 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
 
 ```
-Get-FileHash .\AttuneSetup-0.2.6.exe -Algorithm SHA256
+Get-FileHash .\AttuneSetup-0.3.0.exe -Algorithm SHA256
 ```
 
 ### First run
@@ -104,8 +104,9 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
   lately if it can, then something you rated highly, then anything analysed.
 - **Recipes.** Save a set of mix settings under a name and use it again.
 - **Auto-Playlists.** Rules instead of a starting song: artist, genre, year, rating, play count, Earfeel and more.
-- **Describe it.** Type what you want to hear instead of a name: calm instrumental piano, driving rock. Attune lists the songs in your library that sound most like the words, and a mix starts from any of them.
-- **Rediscover.** The songs you rated 4 stars or more, or loved, and have not played in Attune in a year, as a list and as a switch that keeps every mix to them.
+- **Describe it.** Type what you want to hear instead of a name: calm instrumental piano, driving rock. Attune lists the songs in your library that sound most like the words, and **Play a mix of this** turns them into a mix that starts playing (or start a mix from any one of them).
+- **Rediscover.** The songs you rated 4 stars or more, or loved, and have not played in Attune in a year: as a list, as a mix in one press (**Mix** on its row), and as a switch that keeps every mix to them.
+- **Earfeel mix.** One press for a mix held to one end of a sensation: still or driving, somber or bright, cool or fiery, wordless or sung, circuit or wood.
 - **Only songs where.** Hold a mix to a span of years, to songs you rated so many stars or more, to some of your genres, to one end of an Earfeel sensation (driving, bright, fiery, sung, wood, or their opposites), to favorites you have not played in a year, or to the rules of an auto-playlist. Attune picks the closest songs that pass, and counts how many do before you make the mix. The Earfeel choices are there for a library on the current kind of sound fingerprint.
 - **The list is the playlist.** Every mix, queue and playlist is numbered in play order.
   Drag songs to re-order them, then **Play**, **Save as new** or **Save** from the bar above
@@ -374,7 +375,7 @@ Details, with the file and the function behind each claim, in [docs/PRIVACY.md](
 
 ## Status and limits
 
-Attune is at version 0.2.6. It's the app its author uses every day on a library of over twenty thousand
+Attune is at version 0.3.0. It's the app its author uses every day on a library of over twenty thousand
 tracks. Expect rough edges.
 
 - **Coming from 0.1?** Install over the top. Your library, playlists and settings carry on,

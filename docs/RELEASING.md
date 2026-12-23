@@ -52,6 +52,14 @@ The build needs `desktop/ffbin/ffmpeg.exe`, which is git-ignored and absent from
 clone or a worktree. Without it the build refuses rather than quietly producing an app that
 cannot decode part of a real library. See INSTALL.md, under Development.
 
+The build also needs `src/models/clap_text.onnx`, the 501 MB file that reads a description
+in words (Describe). It is git-ignored too, and it is not published as a download of its
+own: it travels inside the installer and the zip. So a fresh clone or a worktree never has
+it. Copy it in from the main checkout's `src/models/` before building. Without it the build
+refuses before it deletes anything, and `tools/make_release.py` refuses to package a build
+folder that lacks the whole file. `--no-describe` on either one builds or packages a copy
+without Describe on purpose; never publish that as a version that has Describe.
+
 ## 3. Make the release artifacts
 
     python tools/make_release.py --dist dist/Attune --out ../attune-release/v0.2.0

@@ -63,7 +63,7 @@ What I did not find is one program that does it the way described here: a sound-
 | 2026-10-02 | Attune 0.2.0: the trained listening model, and Earfeel comes with the program as columns you can turn on |
 | 2026-12-21 | I set down that Attune is about rediscovery as much as songs that sound alike |
 | 2026-12-22 | Attune 0.2.6 |
-| 2026-12-22 | Rediscover, Earfeel as filters and Describe it are built. They go public on GitHub with the next update of the code, and come in the version after 0.2.6 |
+| 2026-12-22 | Rediscover, Earfeel as filters and Describe it are built. They go public on GitHub with the next update of the code, and come in 0.3.0, the version after 0.2.6 |
 | 2026-12-23 | This page |
 
 Version dates are the ones GitHub shows. [CHANGELOG.md](../CHANGELOG.md) has every version in between.

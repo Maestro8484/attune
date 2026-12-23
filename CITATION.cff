@@ -6,15 +6,15 @@ cff-version: 1.2.0
 message: "If you use Attune, or build on its rediscovery method or the Earfeel sensations, please cite it as below."
 type: software
 title: "Attune"
-abstract: "A playlist maker for Windows that works on the music files you already own. Pick one song and get a mix that sounds like it, and find the music in your own library you forgot you had. Songs are compared by how they sound, with five named sensations measured from the sound (Earfeel: Pulse, Glow, Heat, Voice, Grain). The listening and the mixing are done on your own PC, with no account and no cloud."
+abstract: "A playlist maker for Windows that works on the music files you already own. Pick one song and get a mix that sounds like it, and find the music in your own library you forgot you had: describe a sound in words and get the songs that sound most like it, or take a mix of favorites you have not played in a year (Rediscover). Songs are compared by how they sound, with five named sensations measured from the sound (Earfeel: Pulse, Glow, Heat, Voice, Grain). The listening and the mixing are done on your own PC, with no account and no cloud."
 authors:
   - family-names: Schmidt
     given-names: Joe
 repository-code: "https://github.com/Maestro8484/attune"
 url: "https://github.com/Maestro8484/attune"
 license: MIT
-version: "0.2.6"
-date-released: "2026-12-22"
+version: "0.3.0"
+date-released: "2026-12-23"
 keywords:
   - music
   - playlist

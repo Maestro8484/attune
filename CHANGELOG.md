@@ -5,6 +5,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added (2026-12-23, one press to music)
 
 Each of the three ways in below took a few steps before a song played, and each now has one press that goes straight to a playing mix.

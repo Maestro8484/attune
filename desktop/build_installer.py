@@ -149,6 +149,34 @@ def assert_no_numba_cache(dist):
             f"Build again with desktop/build.py, which removes them.")
 
 
+TEXT_MODEL_IN_BUILD = os.path.join("_internal", "attune", "src", "models", "clap_text.onnx")
+TEXT_MODEL_MIN_BYTES = 400_000_000      # the real file is 501,431,680
+
+
+def assert_has_description_model(dist, allow_missing=False):
+    """Refuse to package a build that lacks the file that reads descriptions.
+
+    Since 0.3.0 Describe is part of what a version is, and the 501 MB file it needs is not
+    in the repository, so a build made from a clean second copy of the code comes out
+    without it unless somebody copied it in. desktop/build.py refuses that build; this is
+    the check that the folder being packaged really holds the whole file."""
+    path = os.path.join(dist, TEXT_MODEL_IN_BUILD)
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    if size >= TEXT_MODEL_MIN_BYTES:
+        return
+    if allow_missing:
+        print("[build_installer] --no-describe: packaging a build WITHOUT the description "
+              "model. Do not publish it as a version that has Describe.")
+        return
+    found = f"is {size:,} bytes, which is not the whole file" if size else "is not in it"
+    raise SystemExit(
+        f"[build_installer] REFUSING to package: the description model {found}.\n"
+        f"  looked in: {path}\n"
+        f"Copy src/models/clap_text.onnx in from the main checkout and build again with "
+        f"desktop/build.py (docs/RELEASING.md, step 2). To package a build without "
+        f"Describe on purpose, pass --no-describe.")
+
+
 def assert_build_is_this_version(dist, version):
     """Refuse to package a build folder that is not the version being released.
 
