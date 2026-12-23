@@ -227,7 +227,7 @@ Attune's own code is MIT, but a few files carry a port of somebody else's work. 
 
 - License: **Apache-2.0**
 - Upstream: https://github.com/huggingface/transformers
-- analyzer/_internal/attune/src/embed_onnx.py  (25,221 bytes, sha256 a5f0e53542234b68)
+- analyzer/_internal/attune/src/embed_onnx.py  (27,206 bytes, sha256 a4555a4461a30190)
 - attribution still in the shipped file: 'audio_utils.py (Apache-2.0)' in analyzer/_internal/attune/src/embed_onnx.py
 - The log-mel front-end in embed_onnx.py is a numpy port of the exact numeric path in transformers 5.13.0 (feature_extraction_clap.py and audio_utils.py), written so the analyzer can produce the same features as the CLAP model expects without importing torch. The port is bit-exact by design and the attribution is in the file's own comments. Attune's code around it is MIT.
 - License text: [LICENSE](licenses/hugging-face-transformers-log-mel-front-end/LICENSE)
