@@ -72,7 +72,15 @@ def test_available_says_why_not(tmp_path):
         (here / describe.MODEL_FILE).write_bytes(b"0" * 1_000_001)
         (here / describe.TOKENIZER_FILE).write_text("{}", encoding="utf-8")
         ok, why = describe.Describer(extra_dirs=[str(here)]).available(False)
-        assert not ok and why == describe.NOT_TRAINED      # the files are here, the library is the earlier kind
+        # the files are here and the library is the earlier kind. A PC without the package that
+        # splits a description into words (GitHub's own check machine, 2026-12-23) is told that
+        # first, for the same reason: what this copy lacks comes before what the library lacks
+        try:
+            import tokenizers  # noqa: F401
+            want = describe.NOT_TRAINED
+        except ImportError:
+            want = describe.NO_TOKENIZERS
+        assert not ok and why == want
         with pytest.raises(RuntimeError):
             describe.Describer(extra_dirs=[str(tmp_path)]).vector("calm piano")
     finally:
