@@ -122,7 +122,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 - **Browse and play.** Search, album and folder views, album art, ratings, loved tracks, tags.
 - **See how a mix was made, in words and as a picture.** One line above the list says what
   decided it ("Only 9 songs you own sound enough like Sandstorm"), beside a small drawing
-  of the connections: every song Attune looked at around the seed, nearer the middle
+  of the connections: every song Attune looked at around the starting song, nearer the middle
   sounding more like it, the cut-off as a ring, the list threaded through in play order.
   Open the line for the drawing at full size, the explanation, the controls that change it
   and a sieve of the run's numbers. A **Fit** column gives each song's fit; **Why this
@@ -130,7 +130,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
   list, holds every song looked at and what happened to it, the list as an arc, what the
   last change kept and dropped, the runs of a session compared, and "why isn't this song
   here?". A five-second reveal draws the connections the moment a list arrives. All of it
-  from the engine's own record, none of it written by a model.
+  from Attune's own record of the run, none of it written by a model.
 - **Help on hover.** Rest the pointer on any button, dial or setting and it says what it does.
 - **Copy a mix to a USB stick.** Numbered filenames so a car stereo plays them in order, tags
   intact, either flat or as Artist / Album folders.
@@ -189,13 +189,13 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
   <img alt="A fresh mix: one line over the list, an arrow, a small drawing of the connections and the words: all 100 sound enough like Superstition; then the list with its Fit column, 19 songs in view" src="docs/img/trace-main.png" width="820">
 </p>
 <p align="center">
-  <img alt="The reveal, a few seconds after the list arrived: the connections drawn around the seed, the 100 songs of the list threaded clockwise inside the dashed cut-off ring, the songs held back in red; beside it the sieve and the headline" src="docs/img/trace-reveal.png" width="820">
+  <img alt="The reveal, a few seconds after the list arrived: the connections drawn around the starting song, the 100 songs of the list threaded clockwise inside the dashed cut-off ring, the songs held back in red; beside it the sieve and the headline" src="docs/img/trace-reveal.png" width="820">
 </p>
 <p align="center">
-  <img alt="Show the magic: the card and the sieve, then the connections: every song looked at around the seed, the cut-off ring, the list threaded through in play order" src="docs/img/trace-magic.png" width="820">
+  <img alt="Show the magic: the card and the sieve, then the connections: every song looked at around the starting song, the cut-off ring, the list threaded through in play order" src="docs/img/trace-magic.png" width="820">
 </p>
 <p align="center">
-  <img alt="Why this pick on one song: the 5th closest song you own to the seed, 78% of what an identical song would score, and what made its score, ingredient by ingredient" src="docs/img/trace-why.png" width="820">
+  <img alt="Why this pick on one song: the 5th closest song you own to the starting song, 78% of what an identical song would score, and what made its score, ingredient by ingredient" src="docs/img/trace-why.png" width="820">
 </p>
 <p align="center">
   <img alt="What changed after one Less Like This, on the Show the magic page: mostly a new list, 16 of 101 stayed, the songs gone and new named" src="docs/img/trace-changes.png" width="820">
@@ -216,7 +216,7 @@ It came in 0.2.6, and it's off until you turn it on:
 
 1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
    home network open Attune** and press **Save**. The first time, Windows may ask on the PC
-   whether Attune can use the network, so allow it for private networks. The same page then
+   whether to allow Attune on the network (its box names it "attune"), so press Allow. The same page then
    shows the address to type, `http://attune.local:8780`, with the PC's own name and its
    number address after it for a phone or laptop that can't find names ending in .local.
 2. Type that address into the browser on the laptop. If it doesn't open, check that Windows
@@ -378,7 +378,8 @@ one. There's no telemetry, no analytics, no update check and no account.
 The one exception worth naming is the from-source model download, which talks to GitHub once.
 
 If you turn on **Home network** in Preferences, Attune also answers other computers in your
-house. None of that goes out to the internet.
+house, and tells them it is there under the name attune.local. None of that goes out to the
+internet.
 
 Details, with the file and the function behind each claim, in [docs/PRIVACY.md](docs/PRIVACY.md).
 
@@ -388,8 +389,8 @@ Attune is at version 0.3.0. It's the app its author uses every day on a library 
 tracks. Expect rough edges.
 
 - **Coming from 0.1?** Install over the top. Your library, playlists and settings carry on,
-  and your mixes keep working exactly as they did. New songs wait until the library has been
-  fingerprinted again with the trained model: Preferences, Library, **Sound fingerprints**,
+  and your mixes keep working exactly as they did. New songs, Describe and the Earfeel mixes
+  wait until the library has been fingerprinted again with the trained model: Preferences, Library, **Sound fingerprints**,
   then **Fingerprint every song again**. It makes a copy of your library first, takes about
   1.6 seconds a song on my desktop PC's processor (so hours for a big library), and can be
   stopped and continued. When it finishes, **Load now** brings your library up under the

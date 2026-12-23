@@ -24,7 +24,7 @@ missing, Attune says so when it starts and points you at
 2. Run it. Windows shows **"Windows protected your PC"** because the file isn't
    code-signed. Click **More info**, then **Run anyway**.
 3. It installs into `%LOCALAPPDATA%\Programs\Attune` and adds an **Attune** entry to the
-   Start menu. A desktop shortcut is offered as a tick box and is off by default.
+   Start menu. A desktop shortcut and starting Attune with Windows are offered as tick boxes, and both are off by default.
 
 Prefer not to install anything? Take **Attune-0.3.0-win64.zip** (about 985 MB) from the same page instead,
 and before you unzip it, right-click the zip, choose Properties, tick **Unblock** and press OK.
@@ -101,8 +101,7 @@ pip install -e .[app]
 **Install the `[app]` extra, not the bare package.** The bare `pip install -e .` gives you
 the librosa engine and **no ONNX runtime**, so the 267 MiB model cannot be loaded at all and
 the good engine never starts. `[app]` adds the web UI and that runtime. (The tag reader,
-mutagen, is a core dependency and comes with the bare install; this paragraph used to say
-otherwise and that was stale.) The other extras:
+mutagen, is a core dependency and comes with the bare install.) The other extras:
 
 ```
 pip install -e .[bridge]   # the LAN web UI over a live MusicIP Mixer
@@ -196,21 +195,21 @@ python desktop/build.py
 
 That produces `dist/Attune/`, holding `Attune.exe` and a nested `analyzer/` program.
 
-**Two things a fresh clone doesn't have.** The second is the description model,
-`src/models/clap_text.onnx` (501 MB), the file that reads what you type into Describe. It isn't
-kept in the repository and isn't published as a download of its own yet, so `desktop/build.py`
-stops and says so. Either copy it out of an installed Attune 0.3.0
-(`_internal/attune/src/models/clap_text.onnx` in the program folder) into `src/models/`, or
-pass `--no-describe` to build without it: everything else works and Describe says the file is
-missing. Running from source without the file behaves the same way.
-
-**The first.** The build needs `desktop/ffbin/ffmpeg.exe` and
+**Two things a fresh clone doesn't have. The first:** the build needs `desktop/ffbin/ffmpeg.exe` and
 that folder is deliberately git-ignored, because the binary is about 148 MB and has no
 business in a source tree. So a fresh clone or a git worktree never has it, and
 `desktop/build.py` **refuses to build without it** rather than quietly producing an app that
 can't read some of your music. Download an ffmpeg build for Windows, put `ffmpeg.exe` in
 `desktop/ffbin/`, and build again. To build deliberately without it, pass `--no-ffmpeg`, and
 understand that roughly one mp3 in fourteen from a real library then fails to analyse.
+
+**The second** is the description model,
+`src/models/clap_text.onnx` (501 MB), the file that reads what you type into Describe. It isn't
+kept in the repository and isn't published as a download of its own yet, so `desktop/build.py`
+stops and says so. Either copy it out of an installed Attune 0.3.0
+(`_internal/attune/src/models/clap_text.onnx` in the program folder) into `src/models/`, or
+pass `--no-describe` to build without it: everything else works and Describe says the file is
+missing. Running from source without the file behaves the same way.
 
 `--gui-only` rebuilds just `Attune.exe` and keeps the analyzer that's already there, which is
 much faster while you're working on the UI.

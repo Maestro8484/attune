@@ -89,7 +89,7 @@ At the time of writing that is 50 Python packages, 14 native libraries and progr
 | FFmpeg | GPL-3.0-or-later | See section 3. Separate program, unmodified gyan.dev build. |
 | libsndfile | LGPL-2.1-or-later | DLL inside the soundfile wheel. Decodes wav, flac, ogg, opus. |
 | libsoxr | LGPL-2.1-or-later | Compiled into the python-soxr extension. Resampling. |
-| zeroconf | LGPL-2.1-or-later | The name attune.local on the home network, while the door in Preferences is open. In the version after 0.2.6. |
+| zeroconf | LGPL-2.1-or-later | The name attune.local on the home network, while the door in Preferences is open. Since 0.3.0. |
 | certifi | MPL-2.0 | The list of certificate authorities Python trusts. |
 | PyInstaller | GPL-2.0-or-later with bootloader exception | The tool the app is frozen with. See section 3. |
 
