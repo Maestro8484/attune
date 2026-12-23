@@ -69,7 +69,7 @@ Preferences, under Advanced, at the new location. Back it up the same way.
 
 ## Uninstalling
 
-Settings, then Apps, then Attune, then Uninstall. Or the **Uninstall Attune** entry in the
+Close Attune first. Then Settings, then Apps, then Attune, then Uninstall. Or the **Uninstall Attune** entry in the
 Start menu.
 
 **What it removes:** the program.

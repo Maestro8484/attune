@@ -27,7 +27,9 @@ missing, Attune says so when it starts and points you at
    Start menu. A desktop shortcut is offered as a tick box and is off by default.
 
 Prefer not to install anything? Take **Attune-0.3.0-win64.zip** (about 985 MB) from the same page instead,
-unzip it anywhere, and run `Attune.exe` from the folder.
+and before you unzip it, right-click the zip, choose Properties, tick **Unblock** and press OK.
+Windows marks a downloaded zip, and Attune can't start from files that still carry the mark (it
+tells you so if you forget). Then unzip it anywhere and run `Attune.exe` from the folder.
 
 Either way, what happens next is in [docs/FIRST_RUN.md](docs/FIRST_RUN.md).
 
@@ -54,11 +56,15 @@ library up under the new recipe. That row only appears when there is something t
 Get-FileHash .\AttuneSetup-0.3.0.exe -Algorithm SHA256
 ```
 
+The long code it prints should match the one beside the same file name in `SHA256SUMS.txt`
+(capitals or small letters, it doesn't matter).
+
 With Git Bash, WSL, macOS or Linux, `sha256sum -c SHA256SUMS.txt` checks both at once.
 
 ### Removing it
 
-Settings, then Apps, then Attune, then Uninstall. Or the **Uninstall Attune** entry in the
+Close Attune first (an open Attune can't be removed whole, and what is left then has to be
+deleted by hand). Then Settings, then Apps, then Attune, then Uninstall. Or the **Uninstall Attune** entry in the
 Start menu. It removes the program and deliberately leaves your settings and your analysed
 library alone, in `%APPDATA%\Attune`. Delete that folder by hand if you want no trace.
 
@@ -173,14 +179,13 @@ pip install -e .[dev]
 pytest tests -q -rs
 ```
 
-On a clean clone this gives **592 passed, 41 skipped** (measured 2026-12-20 on a fresh clone with
-the app's own packages installed; the automated checks leave the window library out, so one more
-check is skipped there). The 41 skips
-are all in `test_key_compat.py` and are correct: 40 of those cases exercise a module that lives
-in the author's private research workspace, not in this repository, so they can't run anywhere
-else and skip loudly rather than failing, and the other one is a pair that another case covers.
+On a clean clone about nine hundred pass and none fail. A handful are skipped, and the last
+lines of the run say why for each: a file that isn't in a clone (the description model, below),
+a package that isn't installed, or a pair that another case covers. The exact count moves with
+every version, so it isn't written here.
 
-**You don't need the model to run the tests.** None of them load it.
+**You don't need either model to run the tests.** The one check that reads the description
+model is skipped when the file isn't there.
 
 ### Building the Windows app
 
@@ -191,7 +196,15 @@ python desktop/build.py
 
 That produces `dist/Attune/`, holding `Attune.exe` and a nested `analyzer/` program.
 
-**One thing a fresh clone doesn't have.** The build needs `desktop/ffbin/ffmpeg.exe` and
+**Two things a fresh clone doesn't have.** The second is the description model,
+`src/models/clap_text.onnx` (501 MB), the file that reads what you type into Describe. It isn't
+kept in the repository and isn't published as a download of its own yet, so `desktop/build.py`
+stops and says so. Either copy it out of an installed Attune 0.3.0
+(`_internal/attune/src/models/clap_text.onnx` in the program folder) into `src/models/`, or
+pass `--no-describe` to build without it: everything else works and Describe says the file is
+missing. Running from source without the file behaves the same way.
+
+**The first.** The build needs `desktop/ffbin/ffmpeg.exe` and
 that folder is deliberately git-ignored, because the binary is about 148 MB and has no
 business in a source tree. So a fresh clone or a git worktree never has it, and
 `desktop/build.py` **refuses to build without it** rather than quietly producing an app that

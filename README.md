@@ -59,13 +59,19 @@ Everything happens on your machine. Nothing is uploaded and there is no account 
    If you'd rather not trust a stranger's executable, the whole source is here and you can
    build it yourself.
 4. There's also a portable zip on the same page (about 985 MB) if you'd rather not install
-   anything. Unzip it and run `Attune.exe` out of the folder.
+   anything. Before you unzip it, right-click the zip, choose Properties, tick **Unblock**
+   and press OK: Windows marks a downloaded zip, and Attune can't start from files that
+   still carry the mark (it tells you so if you forget). Then unzip it and run `Attune.exe`
+   out of the folder.
 
 To check your download against `SHA256SUMS.txt`, in PowerShell:
 
 ```
 Get-FileHash .\AttuneSetup-0.3.0.exe -Algorithm SHA256
 ```
+
+The long code it prints should match the one beside the same file name in `SHA256SUMS.txt`
+(capitals or small letters, it doesn't matter).
 
 ### First run
 
@@ -211,7 +217,8 @@ It came in 0.2.6, and it's off until you turn it on:
 1. On the PC, open **Preferences**, then **Home network**, tick **Let other computers on my
    home network open Attune** and press **Save**. The first time, Windows may ask on the PC
    whether Attune can use the network, so allow it for private networks. The same page then
-   shows the address, something like `http://YOURPC:8780`.
+   shows the address to type, `http://attune.local:8780`, with the PC's own name and its
+   number address after it for a phone or laptop that can't find names ending in .local.
 2. Type that address into the browser on the laptop. If it doesn't open, check that Windows
    on the PC has your home network set to Private.
 
@@ -316,9 +323,11 @@ decides which one it gets.
 
 - **A library analysed by Attune 0.2 or later gets the sound profile.** The fingerprint goes
   through a small extra layer trained on which artists ListenBrainz listeners play together,
-  then genre tags, how far apart the years are, and five sensations measured from the sound
-  itself (Pulse, Glow, Heat, Voice and Grain) adjust the order. Tempo and the 79 numbers take
-  no part: with a properly trained model they added nothing that could be measured.
+  and it is weighed together with how far apart the years are, which counts about as much as
+  the sound does. Genre tags and five sensations measured from the sound itself (Pulse, Glow,
+  Heat, Voice and Grain) then adjust the order. **Show the magic** says how much each one
+  counted for the list on screen. Tempo and the 79 numbers take no part: with a properly
+  trained model they added nothing that could be measured.
 - **A library analysed by 0.1.x keeps the V2 recipe.** It ranks mostly on the CLAP
   embedding, then adjusts with the descriptor and a few plain musical facts: timbre, genre
   overlap, how far apart the tempos are, and how far apart the years are. Those adjustments

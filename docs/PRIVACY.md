@@ -21,6 +21,11 @@ grep -rn "urlopen\|urllib.request\|socket.create_connection" src/ web/ desktop/
 That returns five files, not four. `web/plexsyncjob.py` matches on the word "urlopen" inside
 an error message it is testing for, not on a call.
 
+One more thing reaches your own network, and only while you have **Home network** switched on:
+Attune announces the name `attune.local` there so a laptop can find it (see the end of this
+page). That is `web/lanaccess.py`, through the zeroconf library, which the search above does
+not show.
+
 ## The four outbound calls in the app
 
 **1. Your own Plex server.** In `src/export.py`, the `PlexExporter` class and `probe_plex`. The address is whatever you typed into Preferences, under Plex, in the **Server address** field, and nothing goes there until you've set one up. Once you have, Attune asks that server for its playlists when the window opens and about every 30 seconds while the window is showing (which is how a change made in Plexamp turns up in Attune), and it talks to it again whenever you press **Test connection**, send or mirror a playlist, open or change a playlist under **On Plex**, or set a star rating with **Also send ratings to Plex** ticked. With that box ticked, **Read ratings from files** also sends Plex every rating it changes in the library, which replaces the rating Plex held for that song. Your Plex key goes in the request header, because that's how Plex authenticates; it goes nowhere else.
@@ -115,5 +120,7 @@ lives), the folder browser, scans, Copy to
 USB, the Plex folder mirror, or any way to change your settings or reach your Plex key. The
 connection inside the house is plain, unencrypted HTTP. Don't expose it to the internet. The rules are in `web/lanaccess.py`, and
 `tests/test_lan_access.py` walks every route to hold them.
+
+While **Home network** is on, Attune also answers to the name `attune.local` on your home network, the way a network printer or a smart plug announces itself (mDNS, on UDP port 5353), so the address to type is `http://attune.local:8780`. The announcement says the name, this PC's home-network address and the port, and it stays inside your network. Nothing is announced while Home network is off.
 
 The developer's `--host 0.0.0.0` switch on `web/app.py` gets the same rules.
