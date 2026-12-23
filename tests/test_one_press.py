@@ -107,9 +107,12 @@ function grab(name) {
   }
   return src.slice(at, i + 1);
 }
-const names = ['feelUnits', 'normFilter', 'filterRules', 'filterWords', 'bestFew'];
+const names = ['feelUnits', 'normFilter', 'filterRules', 'filterWords', 'bestFew', 'feelMix'];
+const far = src.match(/const FEEL_FAR_LOW = [0-9]+, FEEL_FAR_HIGH = [0-9]+;/)[0];
 const ctx = vm.createContext({ S: { stats: { earfeel: [] } } });
-vm.runInContext("const FEEL_LOW = 33, FEEL_HIGH = 67;\n"
+vm.runInContext("const FEEL_LOW = 33, FEEL_HIGH = 67;\n" + far + "\n"
+  // feelMix() hands ruleMix the filter and the narrower rule the starting song comes from
+  + "function ruleMix(filter, none, startRules) { return [filter, startRules]; }\n"
   + "const FILTER_NONE = { yf: '', yt: '', rating: '', genres: [], feel: {}, redisc: false, smart: '', smartName: '', smartRules: null };\n"
   + names.map(grab).join('\n') + '\n' + names.map(n => 'this.' + n + ' = ' + n + ';').join('\n')
   + "\nthis.set = o => { S.stats.earfeel = o.earfeel; return true; };"
@@ -158,6 +161,36 @@ def test_what_a_press_sets_sends_and_says(tmp_path):
     assert f["feel"] == {"heat": "high"} and not (f["yf"] or f["yt"] or f["rating"] or f["genres"] or f["redisc"] or f["smart"])
     assert got[2][0]["conditions"] == [{"field": "earfeel:voice", "op": "lte", "value": 33}] and got[2][1] == "Voice wordless"
     assert got[3][0] == REDISCOVER and got[3][1] == "favorites not played in a year"
+
+
+def test_an_earfeel_press_starts_from_the_far_end(tmp_path):
+    """The mix is held to the third at that end, as the choice in Options is; the starting
+    song is looked for in the far tenth first, so the song a "wordless" mix opens with is a
+    wordless one. Read on the real library 2026-12-23: from anywhere in the third it was
+    often a sung song."""
+    got = run([["feelMix", "voice", "low"], ["feelMix", "heat", "high"], ["feelMix", "heat", "middle"]], tmp_path)
+    assert got[0] == [{"feel": {"voice": "low"}},
+                      {"match": "all", "conditions": [{"field": "earfeel:voice", "op": "lte", "value": 10}]}]
+    assert got[1] == [{"feel": {"heat": "high"}},
+                      {"match": "all", "conditions": [{"field": "earfeel:heat", "op": "gte", "value": 90}]}]
+    assert got[2] is None
+    js = open(STUDIO_JS, encoding="utf-8").read()
+    body = js[js.index("async function ruleMix("):js.index("function rediscoverMix(")]
+    # nothing in the far tenth (a small library): the starting song comes from the third itself
+    assert "if (!j || j.i == null) j = await jget('/api/recipe/genius_seed?' + p);" in body
+
+
+def test_the_far_tenth_is_inside_the_third(c):
+    units = c.get("/api/lib/stats").get_json()["earfeel"]
+    if not units:
+        pytest.skip("this test library has no Earfeel scores")
+    uid = units[0]["id"]
+    far = {"match": "all", "conditions": [{"field": "earfeel:" + uid, "op": "gte", "value": 90}]}
+    third = {"match": "all", "conditions": [{"field": "earfeel:" + uid, "op": "gte", "value": 67}]}
+    a = c.get("/api/recipe/genius_seed?" + q(far)).get_json()
+    b = c.get("/api/recipe/genius_seed?" + q(third)).get_json()
+    assert 0 < a["of"] < b["of"] and a["i"] is not None
+    assert c.get(f"/api/lib/rows?i={a['i']}").get_json()["rows"][0]["earfeel"][0] >= 90
 
 
 def test_the_three_controls_are_in_view_where_each_feature_lives():

@@ -2399,8 +2399,10 @@ async function describeMix() {
 /* A mix held to one rule, from a starting song picked among the songs that pass it. The
    rule becomes the mix filter (and replaces whatever filter was set: the mix is what the
    button said, nothing more). When no song passes, `none` says why and what to do, and
-   the filter is left as it was. */
-async function ruleMix(filter, none) {
+   the filter is left as it was. `startRules`, when given, is a narrower rule the starting
+   song is looked for among first (the far end of a sensation), falling back to the
+   filter's own rule when nothing passes the narrower one. */
+async function ruleMix(filter, none, startRules) {
   if (S.stats && !(S.stats.songs || 0)) {
     return toast('No music to mix yet. Add your music folder in Preferences, then press '
                  + 'Rescan library.', true);
@@ -2415,8 +2417,15 @@ async function ruleMix(filter, none) {
     const p = new URLSearchParams();
     if (curCollection) p.set('collection', curCollection);
     p.set('rules', JSON.stringify(rules));
-    let j;
-    try { j = await jget('/api/recipe/genius_seed?' + p); } catch (e) { return toast(e.message, true); }
+    let j = null;
+    try {
+      if (startRules) {
+        const q = new URLSearchParams(p);
+        q.set('rules', JSON.stringify(startRules));
+        j = await jget('/api/recipe/genius_seed?' + q);
+      }
+      if (!j || j.i == null) j = await jget('/api/recipe/genius_seed?' + p);
+    } catch (e) { return toast(e.message, true); }
     if (j.i == null) return toast(none || 'No song passes that, so there is nothing to make a mix from', true);
     setFilter(f);
     const before = S.mix;
@@ -2432,9 +2441,18 @@ function rediscoverMix() {
     'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
     + 'ones you have not played here in the last year are what this mixes from.');
 }
+/* The mix is held to the third of the library at that end, the same third the choice in
+   Options keeps to. The starting song comes from the far tenth of it, so the song the mix
+   opens with is one the word on the button is true of: read on the real library
+   2026-12-23, a starting song from anywhere in the "wordless" third was often a sung one
+   (Voice 13 to 32), and from the far tenth it was an orchestra or an instrumental. */
+const FEEL_FAR_LOW = 10, FEEL_FAR_HIGH = 90;
 function feelMix(unit, end) {
   if (end !== 'low' && end !== 'high') return;
-  return ruleMix({ feel: { [unit]: end } });
+  const far = { match: 'all', conditions: [end === 'low'
+    ? { field: 'earfeel:' + unit, op: 'lte', value: FEEL_FAR_LOW }
+    : { field: 'earfeel:' + unit, op: 'gte', value: FEEL_FAR_HIGH }] };
+  return ruleMix({ feel: { [unit]: end } }, null, far);
 }
 
 /* The Earfeel rows of the side column: each unit with its two ends as buttons, made from
