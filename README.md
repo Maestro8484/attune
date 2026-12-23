@@ -180,7 +180,7 @@ The click-by-click guide, including getting a mix onto a USB stick and into Plex
 </p>
 
 <p align="center">
-  <img alt="A fresh mix: one line over the list, an arrow, a small drawing of the connections and the words: all 100 sound enough like Superstition; then the list with its Fit column, 20 songs in view" src="docs/img/trace-main.png" width="820">
+  <img alt="A fresh mix: one line over the list, an arrow, a small drawing of the connections and the words: all 100 sound enough like Superstition; then the list with its Fit column, 19 songs in view" src="docs/img/trace-main.png" width="820">
 </p>
 <p align="center">
   <img alt="The reveal, a few seconds after the list arrived: the connections drawn around the seed, the 100 songs of the list threaded clockwise inside the dashed cut-off ring, the songs held back in red; beside it the sieve and the headline" src="docs/img/trace-reveal.png" width="820">
