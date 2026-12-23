@@ -622,6 +622,14 @@ VENDORED_SOURCE = [
               "provider; the file names that source in its own `source` field. The numbers in "
               "the file were computed on the author's machine and the code that reads it is "
               "Attune's own, MIT."),
+    dict(name="RoBERTa tokenizer vocabulary", license="MIT",
+         url="https://huggingface.co/FacebookAI/roberta-base",
+         files=["_internal/attune/src/models/clap_text_tokenizer.json"],
+         note="clap_text_tokenizer.json is the word-piece vocabulary the text half of the "
+              "listening model was trained with: the roberta-base vocabulary, as the "
+              "laion/larger_clap_music release publishes it, written out as one file by the "
+              "tokenizers package. It turns a typed description into the numbers the model "
+              "reads. The code that uses it is Attune's own, MIT."),
 ]
 
 
@@ -663,6 +671,14 @@ HAND_PLACED = [
          source="https://raw.githubusercontent.com/music-assistant/server/dev/LICENSE",
          why="Apache-2.0, Music Assistant's own copy, for the prompt pairs behind "
              "src/models/earfeel.json."),
+    dict(slug="tokenizers", file="LICENSE", retrieved="2026-12-22",
+         source="https://raw.githubusercontent.com/huggingface/tokenizers/main/LICENSE",
+         why="The tokenizers wheel declares Apache-2.0 but ships no text."),
+    dict(slug="roberta-tokenizer-vocabulary", file="LICENSE", retrieved="2026-12-22",
+         source="https://raw.githubusercontent.com/facebookresearch/fairseq/main/LICENSE",
+         why="MIT, fairseq's own copy, for the roberta-base vocabulary in "
+             "src/models/clap_text_tokenizer.json. roberta-base is MIT per its model card, "
+             "checked the same day, and fairseq is the project that published it."),
     dict(slug="sqlite", file="PUBLIC-DOMAIN-NOTE.txt", retrieved="2026-09-20",
          source="written by this project, recording https://www.sqlite.org/copyright.html",
          why="SQLite has no licence to reproduce. This is a note saying so, not a licence."),

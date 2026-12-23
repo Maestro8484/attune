@@ -75,6 +75,9 @@
   <label class="search">
     <span class="ico">⌕</span>
     <input id="q" type="search" placeholder="Search all  ( / )" autocomplete="off">
+    <!-- Describe (2026-12-22): on, the box takes a description of a sound and the list
+         becomes the songs that sound most like it. studio.js, "describe it". -->
+    <button id="btnDescribe" type="button" class="descbtn" aria-pressed="false" title="On: type what you want to hear, such as calm instrumental piano or fast heavy guitars, and get the 100 songs in your library that sound most like it, best match first. Off: the box matches words in titles, artists and albums"><span class="dl">Describe</span><span class="dg" aria-hidden="true">&#9998;</span></button>
   </label>
 
   <button id="btnRail" class="iconbtn" title="Show / hide the right rail (Up Next · Track Info)">▥</button>
@@ -215,8 +218,14 @@
         <input id="mfGenre" list="mfGenreList" placeholder="pick a genre" title="Pick one of your library's genres; pick again to add another. A song passes if it has any of them">
         <datalist id="mfGenreList"></datalist></span></label>
     </div>
+    <!-- Earfeel and Rediscover (2026-12-22). The Earfeel selects are made by studio.js
+         from the units the library has (buildFeelFields); none for a library without them. -->
+    <div class="mfrow" id="mfMore">
+      <span id="mfFeel" hidden></span>
+      <label class="chk mfchk" title="On: a mix picks only from songs you rated 4 stars or more, or loved, and have not played here in the last year. The same songs as the Rediscover list in the side column"><input id="mfRediscover" type="checkbox"> Only favorites not played in a year</label>
+    </div>
     <label class="row"><span class="k">or the rules of an auto-playlist</span>
-      <select id="mfSmart" title="Use a saved auto-playlist's rules as the filter instead of the three fields above">
+      <select id="mfSmart" title="Use a saved auto-playlist's rules as the filter instead of the fields above">
         <option value="">none</option>
       </select></label>
     <div class="mfsay">
@@ -387,6 +396,7 @@
         <li data-view="magic" title="Everything Attune did to make the list on screen: the numbers of the run in a listener's words, every song it looked at and what happened to it, the list as an arc, the runs of this session compared, and why a song is not here. T opens it from a mix"><span class="ti">◈</span> Show the magic <b id="magicNew" class="newb" hidden>new</b></li>
         <!-- Folded shut by default (window review, 2026-09-22: "simplify"). The heading is
              the switch, the same idiom as Folders below. -->
+        <li data-smart="rediscover"><span class="ti">&#10227;</span> Rediscover</li>
         <li class="grouphead foldhead" id="smartHead" title="Show or hide the smart views">Smart Views <span class="fold" id="smartTog">▸</span></li>
         <li data-smart="loved" class="smartItem"><span class="ti">♥</span> Loved</li>
         <li data-smart="toprated" class="smartItem"><span class="ti">★</span> Top Rated</li>

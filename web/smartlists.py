@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 
@@ -50,7 +51,38 @@ FIELDS = {
     "album":       ("text", lambda lib, i: lib.album[i]),
     "title":       ("text", lambda lib, i: lib.title[i]),
     "genre":       ("tags", lambda lib, i: lib.gtags[i]),            # list of tag strings
+    # a song rated high or loved and not played in a year, or ever: the index's own test
+    # (studio.LibraryIndex.rediscover), so the side column's list and a rule agree
+    "rediscover":  ("bool", lambda lib, i: bool(lib.rediscover(i))),
 }
+
+# The Earfeel units (Pulse, Glow, Heat, Voice, Grain, or whatever the engine's file names)
+# are rule fields too: "earfeel:heat". Their value is where the song sits in this library,
+# 0 to 100, the number the song list's Earfeel columns show. They are not in FIELDS because
+# which units exist is the library's business, not this module's; a library with no Earfeel
+# scores has none, and under a rule on one no song passes.
+EARFEEL_PREFIX = "earfeel:"
+_EARFEEL_NAME = re.compile("^[a-z][a-z0-9_]{0,23}$")
+
+
+def _earfeel_get(name):
+    def get(lib, i):
+        ef = getattr(lib, "earfeel", None)
+        names = getattr(lib, "earfeel_names", None) or []
+        if ef is None or name not in names:
+            return None
+        return int(round(float(ef[i][names.index(name)]) * 100))
+    return get
+
+
+def _field(field):
+    """(kind, getter) for a rule field, or None when there is no such field."""
+    if field in FIELDS:
+        return FIELDS[field]
+    if (isinstance(field, str) and field.startswith(EARFEEL_PREFIX)
+            and _EARFEEL_NAME.match(field[len(EARFEEL_PREFIX):])):
+        return ("feel", _earfeel_get(field[len(EARFEEL_PREFIX):]))
+    return None
 
 NUM_OPS = {"eq", "ne", "gte", "lte", "gt", "lt", "between"}
 TEXT_OPS = {"is", "is_not", "contains", "not_contains", "starts", "ends"}
@@ -94,27 +126,37 @@ def _num(v, default=0.0):
         return default
 
 
+def _make_num(field, op, val, get):
+    if op not in NUM_OPS:
+        raise ValueError(f"op {op!r} not valid for {field}")
+    if op == "between":
+        lo, hi = (val if isinstance(val, (list, tuple)) and len(val) == 2 else (0, 0))
+        lo, hi = _num(lo), _num(hi)
+        return lambda lib, i: lo <= get(lib, i) <= hi
+    rhs = _num(val)
+    cmp = {"eq": lambda x: x == rhs, "ne": lambda x: x != rhs,
+           "gte": lambda x: x >= rhs, "lte": lambda x: x <= rhs,
+           "gt": lambda x: x > rhs, "lt": lambda x: x < rhs}[op]
+    return lambda lib, i: cmp(get(lib, i))
+
+
 def _make_predicate(cond):
     """Compile one condition dict into a fn(lib, i)->bool. Raises ValueError on a bad rule."""
     field = cond.get("field")
     op = cond.get("op")
     val = cond.get("value")
-    if field not in FIELDS:
+    found = _field(field)
+    if found is None:
         raise ValueError(f"unknown field: {field!r}")
-    kind, get = FIELDS[field]
+    kind, get = found
+
+    if kind == "feel":
+        # a number like any other, except that a song with no score never passes
+        inner = _make_num(field, op, val, get)
+        return lambda lib, i: get(lib, i) is not None and inner(lib, i)
 
     if kind == "num":
-        if op not in NUM_OPS:
-            raise ValueError(f"op {op!r} not valid for {field}")
-        if op == "between":
-            lo, hi = (val if isinstance(val, (list, tuple)) and len(val) == 2 else (0, 0))
-            lo, hi = _num(lo), _num(hi)
-            return lambda lib, i: lo <= get(lib, i) <= hi
-        rhs = _num(val)
-        cmp = {"eq": lambda x: x == rhs, "ne": lambda x: x != rhs,
-               "gte": lambda x: x >= rhs, "lte": lambda x: x <= rhs,
-               "gt": lambda x: x > rhs, "lt": lambda x: x < rhs}[op]
-        return lambda lib, i: cmp(get(lib, i))
+        return _make_num(field, op, val, get)
 
     if kind == "bool":
         want = val in (True, "true", "1", 1, "yes")
@@ -188,6 +230,9 @@ _OP_WORDS = {"eq": "is {v}", "ne": "is not {v}", "gte": "is {v} or more", "lte":
              "before_days": "more than {v} days ago"}
 _FIELD_WORDS = {"plays": "play count", "added": "date added", "last_played": "last played",
                 "length": "length in seconds"}
+# a yes-or-no field that reads better as a clause of its own than as "<name>" or "not <name>"
+_BOOL_WORDS = {"rediscover": ("it is a favorite not played in a year",
+                              "it is not a favorite left unplayed for a year")}
 
 
 def describe(rules):
@@ -200,10 +245,16 @@ def describe(rules):
     parts = []
     for c in rules.get("conditions") or []:
         field, op, v = c.get("field"), c.get("op"), c.get("value")
-        kind = FIELDS.get(field, ("text",))[0]
+        kind = (_field(field) or ("text",))[0]
         name = _FIELD_WORDS.get(field, str(field))
+        if kind == "feel":
+            kind, name = "num", field[len(EARFEEL_PREFIX):].capitalize()
         if kind == "bool":
-            parts.append(name if v in (True, "true", "1", 1, "yes") else f"not {name}")
+            yes = v in (True, "true", "1", 1, "yes")
+            if field in _BOOL_WORDS:
+                parts.append(_BOOL_WORDS[field][0 if yes else 1])
+            else:
+                parts.append(name if yes else f"not {name}")
             continue
         if field == "year":
             # a year reads as a year: "2011 or later", and a range that starts at 1 is how
@@ -253,16 +304,20 @@ def evaluate(lib, rules):
     # added keys are negated so the library table shows "best first" by default; reusing them
     # here would invert the editor's explicit ascending/descending choice.
     sort = rules.get("sort")
-    if sort in FIELDS:
-        kind, get = FIELDS[sort]
-        if kind == "tags":
+    found = _field(sort) if isinstance(sort, str) else None
+    if found:
+        kind, get = found
+        if kind == "feel":                    # a song with no score goes last, either way round
+            worst = -1 if rules.get("desc") else 101
+            keyf = lambda i: (worst if get(lib, i) is None else get(lib, i))
+        elif kind == "tags":
             keyf = lambda i: (get(lib, i)[0].casefold() if get(lib, i) else "￿")
         elif kind == "text":
             keyf = lambda i: (str(get(lib, i)) or "￿").casefold()
         else:                                  # num / date / bool: sort on the number itself
             keyf = lambda i: get(lib, i)
         idxs.sort(key=keyf, reverse=bool(rules.get("desc")))
-    elif sort in lib.SORTS:                     # any other saved key: fall back to table order
+    elif isinstance(sort, str) and sort in lib.SORTS:                     # any other saved key: fall back to table order
         idxs.sort(key=lambda i: lib.SORTS[sort](lib, i), reverse=bool(rules.get("desc")))
     limit = int(rules.get("limit") or 0)
     if limit > 0:

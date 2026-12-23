@@ -582,6 +582,18 @@ class LibraryIndex:
                      if self.earfeel is not None else None),
         }
 
+    # Rediscover: a song its owner rated high or loved and has not played in a year, or
+    # ever. One definition, used by the side column's list here and by the rule field of
+    # the same name in smartlists.py (the mix filter and auto-playlists).
+    REDISCOVER_STARS = 4
+    REDISCOVER_DAYS = 365
+
+    def rediscover(self, i, now=None):
+        if not (self.rating[i] >= self.REDISCOVER_STARS or self.loved[i]):
+            return False
+        t = self.last_played[i]
+        return (not t) or ((now or time.time()) - t) > self.REDISCOVER_DAYS * 86400
+
     def earfeel_sort(self, sort):
         """Sort key for an Earfeel column ("earfeel:<name>"), highest first like BPM; None for
         any other column or when there are no Earfeel scores."""
@@ -743,6 +755,25 @@ def register(app, ctx):
     # hands-out record (ruling B1); absent in older callers, so no-op fallback
     ledger = ctx.get("ledger") or (lambda *_a, **_k: None)
     _cfgmod = ctx.get("cfgmod")
+    # songs by a description in words; absent in older callers and in tests that do not
+    # pass one, where the answer is simply "not here"
+    describe_mod = ctx.get("describe_mod")
+    describer = ctx.get("describer")
+    DESCRIBE_N = 100               # how many songs a description brings back
+
+    def _earfeel_ends(names):
+        """The two end words of each Earfeel unit ("still", "driving"), for the window's
+        filter; plain "low" and "high" for a unit the engine has no words for."""
+        ends = getattr(eng, "earfeel_ends", None) or {}
+        return [tuple(ends.get(n) or ("low", "high")) for n in names]
+
+    def _describe_ok():
+        if describer is None or describe_mod is None:
+            return False, "Songs cannot be found by description in this copy of Attune."
+        try:
+            return describer.available(bool(getattr(eng, "trained_fingerprints", False)))
+        except Exception:                 # /api/lib/stats, which the window needs to start
+            return False, "Songs cannot be found by description in this copy of Attune."
 
     def _template():
         # Read fresh, never cached: playlist_name_template is not a restart key, so a
@@ -796,7 +827,12 @@ def register(app, ctx):
             root_coverage=ctx.get("root_coverage") or {},
             # the Earfeel scores the song list can show as optional columns; empty without
             # an Earfeel file, so no column is offered
-            earfeel=[{"id": n, "label": l} for n, l in zip(lib.earfeel_names, lib.earfeel_labels)],
+            earfeel=[{"id": n, "label": l, "low": lo, "high": hi}
+                     for n, l, (lo, hi) in zip(lib.earfeel_names, lib.earfeel_labels,
+                                               _earfeel_ends(lib.earfeel_names))],
+            # whether a description in words can be searched for here, and if not, the
+            # sentence that says why (src/describe.py); how many songs one brings back
+            describe=dict(zip(("ok", "why"), _describe_ok()), n=DESCRIBE_N),
             # the engine's own numbers for the five mix dials, for the library loaded, and
             # which recipe it starts from ("v2", or "sound" for a library with
             # trained-weight fingerprints). The window starts its dials from these. The page
@@ -863,10 +899,11 @@ def register(app, ctx):
         "neverplayed": lambda i: lib.plays[i] == 0,
         "recent":    lambda i: bool(lib.date_added[i]),
         "missing":   lambda i: lib.missing[i],
+        "rediscover": lambda i: lib.rediscover(i),
     }
     # default sort per smart view, so "Recently Added" actually shows newest first etc.
     SMART_SORT = {"mostplayed": ("plays", False), "recent": ("added", False),
-                  "toprated": ("rating", False)}
+                  "toprated": ("rating", False), "rediscover": ("rating", False)}
 
     @bp.get("/api/lib/tracks")
     @locked
@@ -885,6 +922,12 @@ def register(app, ctx):
         except ValueError:
             return jsonify(error="bad request"), 400
 
+        # A description in words (src/describe.py): the songs that sound most like it,
+        # best match first. It takes the place of the text search, so q is not read; the
+        # three panes and a side-column list still narrow what it looks among.
+        said = " ".join((request.args.get("describe") or "").split())
+        if said:
+            q = ""
         rows = lib.select(genres=g, artists=a, albums=b, q=q)
         if smart in SMART:
             pred = SMART[smart]
@@ -892,12 +935,42 @@ def register(app, ctx):
             # honour an explicit sort; otherwise use the view's natural order
             if request.args.get("sort") is None and smart in SMART_SORT:
                 sort, desc = SMART_SORT[smart]
+        match = None
+        if said:
+            ok, why = _describe_ok()
+            if not ok:
+                return jsonify(error=why), 409
+            try:
+                vec = describer.vector(said)
+            except ValueError:
+                return jsonify(error="Type a description first."), 400
+            except RuntimeError as e:                   # describe.py's own sentence
+                return jsonify(error=str(e)), 500
+            except Exception:                           # a library's own message: paths and jargon
+                return jsonify(error="The file that reads descriptions would not load, so "
+                                     "songs cannot be found by description right now."), 500
+            try:
+                ranked = describe_mod.rank(getattr(eng, "X", None), vec, among=rows, n=DESCRIBE_N)
+            except Exception:                           # a model that is not this library's
+                return jsonify(error="The file that reads descriptions does not match this "
+                                     "library's sound fingerprints."), 500
+            rows = [i for i, _s in ranked]
+            match = {i: s for i, s in ranked}
+            if request.args.get("sort") is None:
+                page = rows[offset:offset + limit]
+                return jsonify(total=len(rows), offset=offset,
+                               seconds=sum(lib.seconds[i] for i in rows),
+                               described=said,
+                               rows=[dict(lib.row(i), match=round(match[i], 4)) for i in page])
         # `track` and `status` sorts need the tag read; only pay for it on the page we
         # return unless the sort itself needs it library-wide.
         keyf = earfeel_key or LibraryIndex.SORTS[sort]
         rows.sort(key=lambda i: keyf(lib, i), reverse=desc)
         page = rows[offset:offset + limit]
         secs = sum(lib.seconds[i] for i in rows)
+        if match is not None:
+            return jsonify(total=len(rows), offset=offset, seconds=secs, described=said,
+                           rows=[dict(lib.row(i), match=round(match[i], 4)) for i in page])
         return jsonify(
             total=len(rows), offset=offset,
             seconds=secs,

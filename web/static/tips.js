@@ -89,6 +89,7 @@
     ['[data-view="library"]', 'Every song in your library.'],
     ['[data-view="nowplaying"]', 'The queue: what has played, what is playing, and what is next. Drag to re-order.'],
     ['[data-view="mix"]', 'The last mix you made. Drag to re-order, then save it.'],
+    ['[data-smart="rediscover"]', 'Songs you rated 4 stars or more, or loved, and have not played here in the last year.'],
     ['[data-smart="loved"]', 'Songs you have marked with the heart.'],
     ['[data-smart="toprated"]', 'Songs you have rated highest.'],
     ['[data-smart="recent"]', 'Songs added to the library most recently.'],

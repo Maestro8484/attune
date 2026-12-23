@@ -29,6 +29,11 @@
 #   zeroconf + ifaddr
 #       the name attune.local on the home network while the door is open (LGPL-2.1-or-later
 #       and MIT). Without them the door still opens and only the PC's own name is offered.
+#   tokenizers
+#       turns a typed description into the numbers the text half of the listening model
+#       reads (src/describe.py). Apache-2.0. Installed with --no-deps on 2026-12-22: its one
+#       declared dependency, huggingface-hub, is only for downloading tokenizers by name,
+#       which Attune never does (it reads its own file), so it is not in this environment.
 #   There is deliberately NO torch here: the shipped app never imports it.
 #   There is deliberately NO pytest here: this environment builds, it does not test.
 altgraph==0.17.5
@@ -78,6 +83,7 @@ setuptools==83.0.0
 soundfile==0.14.0
 soxr==1.1.0
 threadpoolctl==3.6.0
+tokenizers==0.22.2
 typing_extensions==4.16.0
 urllib3==2.8.0
 watchdog==6.0.0

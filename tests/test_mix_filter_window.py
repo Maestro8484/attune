@@ -28,8 +28,13 @@ function grab(name) {
   return src.slice(at, i + 1);
 }
 const names = ['filterRules', 'filterWords', 'keepIds', 'leavesSentence'];
-const ctx = vm.createContext({});
-vm.runInContext(names.map(grab).join('\n') + '\n' + names.map(n => 'this.' + n + ' = ' + n + ';').join('\n'), ctx);
+// filterRules and filterWords read the Earfeel units the library has (feelUnits(), from
+// S.stats.earfeel); a call may set them first with ['setUnits', [...]]
+const ctx = vm.createContext({ S: { stats: { earfeel: [] } } });
+vm.runInContext('const FEEL_LOW = 33, FEEL_HIGH = 67;\n'
+  + (src.includes('function feelUnits(') ? grab('feelUnits') : '') + '\n'   // absent in trace.js
+  + 'this.setUnits = u => { S.stats.earfeel = u; return u.length; };\n'
+  + names.map(grab).join('\n') + '\n' + names.map(n => 'this.' + n + ' = ' + n + ';').join('\n'), ctx);
 const calls = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 console.log(JSON.stringify(calls.map(c => ctx[c[0]](...c.slice(1)))));
 """

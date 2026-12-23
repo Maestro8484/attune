@@ -199,6 +199,14 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
   border:1px solid var(--line); border-radius:7px; padding:0 8px;
   flex:0 1 auto; min-width:96px; }
 .search .ico { color:var(--dim); flex:0 0 auto; }
+/* the Describe switch inside the search box */
+#toolbar .search .descbtn { flex:0 0 auto; background:transparent; border:1px solid var(--line);
+  border-radius:99px; padding:1px 8px; font-size:11px; line-height:1.5; color:var(--muted); cursor:pointer; }
+#toolbar .search .descbtn:hover { border-color:var(--accent); color:var(--fg); background:transparent; }
+#toolbar .search .descbtn.on { border-color:var(--accent); color:var(--accent); background:var(--panel2); }
+.search .descbtn .dg { display:none; }
+/* room for the switch and still a box to type in when the toolbar is at its tightest */
+#toolbar > .search { min-width:164px; }
 .search input { border:0; background:transparent; width:200px; padding:6px 0;
   flex:1 1 auto; min-width:0; }
 /* below ~1180px tighten the fixed chrome first, so the search keeps a usable width */
@@ -209,6 +217,14 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
   #recipeSel { max-width:116px; }
   /* words that have a glyph or hover text to stand in for them */
   .brand .sub, #toolbar .tlbl { display:none; }
+  /* the search box gives up its magnifier so the Describe switch fits without pushing
+     Preferences off the edge (measured at 1024 wide) */
+  .search .ico { display:none; }
+  #toolbar > .search { min-width:100px; padding:0 5px; }
+  #toolbar .search .descbtn { padding:1px 4px; }
+  /* and the switch is its pencil alone; the hover text says what it does */
+  .search .descbtn .dl { display:none; }
+  .search .descbtn .dg { display:inline; }
 }
 .search input:focus, .field input:focus { outline:none; }
 .search:focus-within { border-color:var(--accent); }
@@ -273,7 +289,10 @@ b { font-weight:600; color:var(--muted); font-size:11px; }
 #mixFilter #mfClear { white-space:nowrap; flex:none; }
 #mixFilter #mfLeaves.on { color:var(--fg); }
 #mixFilter #mfLeaves.few { color:var(--warn, var(--err)); }
-#mixFilter.bylist #mfFields { opacity:.45; }
+#mixFilter.bylist #mfFields, #mixFilter.bylist #mfMore { opacity:.45; }
+#mfFeel { display:contents; }
+#mfFeel[hidden] { display:none; }
+#mixFilter .mfchk { align-self:flex-end; padding-bottom:4px; }
 #mixFilter #mfNote { display:block; max-width:64ch; }
 /* a starting song the filter does not pass: marked in its row */
 td.c-title .outtag { margin-left:8px; font-size:.82em; color:var(--muted); border:1px solid var(--dim);

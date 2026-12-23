@@ -76,13 +76,20 @@ Two tick boxes underneath:
 Change one, press Create Mix again, listen. That's the whole loop. Nothing here is a number
 to get right; it is a dial to turn until it sounds like what you wanted.
 
-**Only songs where**, in the **Options** panel under **Draw from**, holds a mix to part of your library: a span of years, songs you rated so many stars or more, any of several genres, or the rules of one of your auto-playlists. The line under the fields counts the songs that pass as you fill them in. The song you start from doesn't have to pass: it sets the sound, sits at the top of the list marked as outside the filter, and is left out of what you save or send.
+**Only songs where**, in the **Options** panel under **Draw from**, holds a mix to part of your library: a span of years, songs you rated so many stars or more, any of several genres, one end of an Earfeel sensation (Pulse still or driving, Glow somber or bright, Heat cool or fiery, Voice wordless or sung, Grain circuit or wood), your favorites not played in a year, or the rules of one of your auto-playlists. The line under the fields counts the songs that pass as you fill them in. The song you start from doesn't have to pass: it sets the sound, sits at the top of the list marked as outside the filter, and is left out of what you save or send.
 
 **What MusicIP is for.** MusicIP Mixer is an older playlist program (2005 to 2010). If you still have it, Attune can ask it to pick the songs and show its list in Attune's window, so you can compare its picks with Attune's own. To use it: start MusicIP Mixer, open File, Preferences, Services, tick API and press Start (it has to be done each time MusicIP starts), then in Attune open Preferences, Mixing, Engine and choose MusicIP. Without MusicIP nothing is missing: Attune picks with its own engine.
 
 **If you still run MusicIP** and have picked it as the engine, this panel is replaced by
 MusicIP's own two knobs, **Similarity** and **Variety**, because those are the ones the old
 engine actually takes.
+
+### When you don't have a song in mind
+
+- **Describe** is the small switch inside the search box. Turn it on and the box takes a description instead of a name: calm instrumental piano, fast and heavy, warm acoustic guitar. The list becomes the 100 songs that sound most like those words, best match first. Pick a genre or an artist in the panes, or open Rediscover or a Smart View, and it looks only there. It does not look inside a playlist, an auto-playlist, a collection or a folder: from one of those, a description goes back to the library. Select any song in the result and press **Create Mix**. Turn the switch off and the box searches names again.
+- **Rediscover**, near the top of the side column, lists the songs you rated 4 stars or more, or loved, and have not played in Attune in the last year. **Make mixes pick only these** on its top line keeps every mix to those songs until you press it again.
+
+The description is matched against how the songs sound, not against titles or tags, and it is worked out on your PC. It needs two things: a library on the current kind of sound fingerprint (Preferences, Library, Sound fingerprints says which kind yours is), and the description model, a file named `clap_text.onnx`. If your copy of Attune did not come with that file, the switch says so; put the file in a folder named `models` inside Attune's settings folder (Preferences shows where that is) and start Attune again.
 
 ### The other ways to start a mix
 
@@ -93,7 +100,8 @@ engine actually takes.
 - **Genius** picks the starting song for you: something you loved and haven't played
   lately if it can, then something you rated highly, then anything analysed.
 - **Auto-Playlists**, in the sidebar, skip the starting song entirely and select on rules: artist,
-  genre, year, rating, tempo. Not to be confused with **Smart Views** just above them, which
+  genre, year, rating, play count, the five Earfeel sensations as numbers from 0 to 100, and
+  Rediscover. Not to be confused with **Smart Views** just above them, which
   are a fixed set like Loved and Top Rated.
 
 ---

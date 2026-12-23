@@ -21,8 +21,17 @@ const Smart = (() => {
     ['title','Title','text'], ['year','Year','num'], ['length','Length (sec)','num'],
     ['added','Date added','date'], ['last_played','Last played','date'],
     ['analyzed','Analyzed','bool'],
+    ['rediscover','Rediscover (a favorite not played in a year)','bool'],
   ];
-  const FKIND = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
+  // The Earfeel units are fields too, where the library has them (stats.earfeel): the
+  // number is where the song sits in this library, 0 to 100, as the Earfeel columns show.
+  const feelFields = () => ((S.stats && Array.isArray(S.stats.earfeel)) ? S.stats.earfeel : [])
+    .map(u => ['earfeel:' + u.id, `${u.label} (0 ${u.low || 'low'} to 100 ${u.high || 'high'})`, 'num']);
+  const allFields = () => FIELDS.concat(feelFields());
+  const FKIND = new Proxy({}, { get: (_t, k) => {
+    const f = allFields().find(x => x[0] === k);
+    return f ? f[2] : (typeof k === 'string' && k.startsWith('earfeel:') ? 'num' : undefined);
+  } });
   let editId = null;
 
   /* ---------------------------------------------------------------- rule rows */
@@ -32,7 +41,7 @@ const Smart = (() => {
     const li = document.createElement('div');
     li.className = 'slrule';
     li.innerHTML =
-      `<select class="slf">${FIELDS.map(f =>
+      `<select class="slf">${allFields().concat(allFields().some(f => f[0] === field) ? [] : [[field, field, 'num']]).map(f =>
         `<option value="${f[0]}" ${f[0] === field ? 'selected' : ''}>${f[1]}</option>`).join('')}</select>
        <select class="slo"></select>
        <span class="slv"></span>

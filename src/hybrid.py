@@ -833,6 +833,7 @@ class HybridEngine:
         # Earfeel scores, one 0..1 percentile per song, or None when the file is absent.
         self._spaces = {}
         self.earfeel, self.earfeel_names, self.earfeel_labels = None, [], []
+        self.earfeel_ends = {}        # unit name -> (word for the low end, word for the high end)
         self._load_earfeel(earfeel_file)
 
     def _clap_matrix(self, name):
@@ -924,7 +925,7 @@ class HybridEngine:
         if space not in CLAP_SPACES:
             return
         M = self._clap_matrix(space).astype(np.float64)
-        names, labels, cols = [], [], []
+        names, labels, cols, ends = [], [], [], {}
         for sc in spec.get("scores", []):
             if "w" in sc:
                 wv = np.asarray(sc["w"], np.float64)
@@ -934,10 +935,12 @@ class HybridEngine:
             if wv.shape != (M.shape[1],):
                 continue
             names.append(sc["name"]); labels.append(sc.get("label", sc["name"]))
+            ends[sc["name"]] = (str(sc.get("low") or "low"), str(sc.get("high") or "high"))
             cols.append(_pct(M @ wv))
         if cols:
             self.earfeel = np.column_stack(cols).astype(np.float32)
             self.earfeel_names, self.earfeel_labels = names, labels
+            self.earfeel_ends = ends
         if space != self.clap_space:
             self._spaces.pop(space, None)     # only needed for this pass; do not hold it
 

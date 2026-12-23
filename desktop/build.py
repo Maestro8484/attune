@@ -156,13 +156,26 @@ GUI_DATA = [
     # falls back to the old recipe, so a build that leaves it out is quietly the old engine.
     ("src/models/sound_head.npz",    "attune/src/models"),
     ("src/models/earfeel.json",      "attune/src/models"),
+    # songs by a description in words (2026-12-22): app.py loads describe.py by file path,
+    # and describe.py reads the tokenizer's vocabulary by path. The 501 MB text half of the
+    # listening model that goes with them is NOT in this list: see GUI_TEXT_MODEL below.
+    ("src/describe.py",                       "attune/src"),
+    ("src/models/clap_text_tokenizer.json",   "attune/src/models"),
 ]
+
+# The text half of the listening model, 501 MB, not kept in the repository. It goes into the
+# window's bundle only when the file is on disk, and the build says which way it went. A
+# build without it still starts and still does everything else: the Describe switch then
+# says the file is missing, and the same file dropped into the settings folder's models\
+# folder turns it on (src/describe.py looks there first).
+GUI_TEXT_MODEL = ("src/models/clap_text.onnx", "attune/src/models")
 
 # imported dynamically / not statically visible (watchdog picks its platform backend
 # by conditional import; autoscan.py itself is loaded by file path)
 GUI_HIDDEN = ["mutagen", "requests", "numpy", "watchdog", "logging.handlers",
-              "zeroconf", "ifaddr"]         # the attune.local name: imported only when the
+              "zeroconf", "ifaddr",         # the attune.local name: imported only when the
                                             # home-network door opens (web/lanaccess.py)
+              "tokenizers"]                 # imported by src/describe.py, itself loaded by path
 GUI_COLLECT_ALL = ["onnxruntime"]          # learned engine; everything else is analysis
 # The analyzer stack must NEVER land in the GUI bundle — that is the entire point of
 # the split. torch/transformers are the reference encoder (embed.py runs under the
@@ -243,9 +256,18 @@ def _pyinstaller(name, entry, data, hidden, collect_all, exclude, distpath,
 
 
 def build_gui(dist, work):
+    data = list(GUI_DATA)
+    text_model = os.path.join(ATT, GUI_TEXT_MODEL[0])
+    if os.path.exists(text_model) and os.path.getsize(text_model) > 1_000_000:
+        data.append(GUI_TEXT_MODEL)
+        print(f"[build] the description model is in this build: {GUI_TEXT_MODEL[0]}, "
+              f"{os.path.getsize(text_model) / 1e6:.0f} MB")
+    else:
+        print(f"[build] building WITHOUT the description model ({GUI_TEXT_MODEL[0]} is not "
+              f"on disk). The Describe switch in this build will say the file is missing.")
     _pyinstaller(
         "Attune", os.path.join(HERE, "app_desktop.py"),
-        GUI_DATA, GUI_HIDDEN, GUI_COLLECT_ALL + ["webview"], GUI_EXCLUDE,
+        data, GUI_HIDDEN, GUI_COLLECT_ALL + ["webview"], GUI_EXCLUDE,
         dist, os.path.join(work, "gui"), windowed=True)
 
 

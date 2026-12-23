@@ -110,6 +110,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 const S = {
   stats: null,
   view: 'library',
+  describe: false,     // the search box takes a description of a sound, not words to match
   rows: [],            // rows currently displayed
   total: 0,
   offset: 0,
@@ -264,6 +265,7 @@ async function pollReload() {
     S.stats = await jget('/api/lib/stats');
     paintStats(S.stats);
     addEarfeelCols(S.stats.earfeel); renderHead();
+    paintFilter();
     // A library brought across to the trained fingerprints comes back under the sound
     // profile: the dials move to its numbers (a recipe's own numbers stay), the name says so.
     if (S.stats.profile !== was) {
@@ -376,8 +378,37 @@ function facetQS() {
   for (const g of S.facets.genre) p.append('genre', g);
   for (const a of S.facets.artist) p.append('artist', a);
   for (const b of S.facets.album) p.append('album', b);
-  if (S.q) p.set('q', S.q);
+  if (S.q) p.set(describing() ? 'describe' : 'q', S.q);
   return p;
+}
+
+/* ------------------------------------------------------------------ describe it
+   The Describe switch in the search box (2026-12-22): the text is a description of a
+   sound ("calm instrumental piano"), and the list becomes the songs that sound most like
+   it, best match first. The server does the matching (/api/lib/tracks?describe=, with the
+   model's text half, src/describe.py); the three panes and a side-column list still
+   narrow what it looks among. Whether it can be used here, and the sentence that says
+   why not, come with /api/lib/stats (describe.ok, describe.why). */
+function describing() { return !!(S.describe && S.q); }
+function describeCan() { return !!(S.stats && S.stats.describe && S.stats.describe.ok); }
+function paintDescribe() {
+  const b = $('btnDescribe');
+  if (!b) return;
+  b.classList.toggle('on', !!S.describe);
+  b.setAttribute('aria-pressed', S.describe ? 'true' : 'false');
+  $('q').placeholder = S.describe ? 'Describe a sound: calm piano, driving rock' : 'Search all  ( / )';
+}
+function setDescribe(on) {
+  if (on && !describeCan()) {
+    const d = S.stats && S.stats.describe;
+    toast((d && d.why) || 'Songs cannot be found by description in this copy of Attune.', true);
+    on = false;
+  }
+  if (!!on === !!S.describe) { paintDescribe(); return; }
+  S.describe = !!on;
+  paintDescribe();
+  if (S.q) { S._userSorted = false; loadLibrary(true); }
+  else $('q').focus();
 }
 
 /* ------------------------------------------------------------------ recipes
@@ -572,12 +603,19 @@ function bindRecipeEvents() {
    before any picking, so a starting song far from the rule still gets a full list. It is
    remembered in this browser like the collection is and sent with every mix request by
    fitParams(); the server holds no "current filter". The pill on the mix bar says it is
-   on. The three fields and an auto-playlist's rules are either-or: choosing an
+   on. The fields and an auto-playlist's rules are either-or: choosing an
    auto-playlist greys the fields.
    The starting song is never tested: when it does not pass, the server names it
    (collection.filter.outside), its row is marked, and sendIds() leaves it out of what is
    saved, exported or sent. */
-const FILTER_NONE = { yf: '', yt: '', rating: '', genres: [], smart: '', smartName: '', smartRules: null };
+const FILTER_NONE = { yf: '', yt: '', rating: '', genres: [], feel: {}, redisc: false, smart: '', smartName: '', smartRules: null };
+/* An Earfeel unit in the filter is a third of the library, not a number to type: "low" is
+   the lowest third (0 to 33 of 100), "high" the highest (67 to 100). The auto-playlist
+   editor takes the number itself. */
+const FEEL_LOW = 33, FEEL_HIGH = 67;
+function feelUnits() {
+  return (S.stats && Array.isArray(S.stats.earfeel)) ? S.stats.earfeel : [];
+}
 let curFilter = normFilter(store.get('mixFilter', null));
 let FILTER_GENRES = [];        // the library's own genre names, loaded when the field is first used
 let FILTER_LISTS = [];         // saved auto-playlists [{id,name,rules}]
@@ -585,6 +623,12 @@ let FILTER_LISTS = [];         // saved auto-playlists [{id,name,rules}]
 function normFilter(f) {
   const o = Object.assign({}, FILTER_NONE, (f && typeof f === 'object') ? f : {});
   o.genres = Array.isArray(o.genres) ? o.genres.map(String) : [];
+  const feel = {};
+  if (o.feel && typeof o.feel === 'object' && !Array.isArray(o.feel)) {
+    for (const k of Object.keys(o.feel)) if (o.feel[k] === 'low' || o.feel[k] === 'high') feel[k] = o.feel[k];
+  }
+  o.feel = feel;
+  o.redisc = !!o.redisc;
   o.smart = o.smart == null ? '' : String(o.smart);
   if (!o.smart) { o.smartName = ''; o.smartRules = null; }
   return o;
@@ -605,6 +649,12 @@ function filterRules(f) {
   const r = parseInt(f.rating, 10) || 0;
   if (r > 0) c.push({ field: 'rating', op: 'gte', value: Math.min(r, 5) });
   if (f.genres && f.genres.length) c.push({ field: 'genre', op: 'is', value: f.genres.slice() });
+  for (const u of feelUnits()) {
+    const v = f.feel && f.feel[u.id];
+    if (v === 'low') c.push({ field: 'earfeel:' + u.id, op: 'lte', value: FEEL_LOW });
+    else if (v === 'high') c.push({ field: 'earfeel:' + u.id, op: 'gte', value: FEEL_HIGH });
+  }
+  if (f.redisc) c.push({ field: 'rediscover', op: 'is', value: true });
   return c.length ? { match: 'all', conditions: c } : null;
 }
 /* The same filter in a few words, for the pill. '' when there is none. */
@@ -619,6 +669,11 @@ function filterWords(f) {
   const r = parseInt(f.rating, 10) || 0;
   if (r > 0) w.push(r >= 5 ? '5 stars' : r + ' stars or more');
   if (f.genres && f.genres.length) w.push(f.genres.join(' or '));
+  for (const u of feelUnits()) {
+    const v = f.feel && f.feel[u.id];
+    if (v === 'low' || v === 'high') w.push(u.label + ' ' + (v === 'low' ? (u.low || 'low') : (u.high || 'high')));
+  }
+  if (f.redisc) w.push('favorites not played in a year');
   return w.join(', ');
 }
 /* What a save, an export or a send takes from a list: everything but the starting songs
@@ -645,9 +700,28 @@ function setFilter(f) {
   paintFilter();
   refreshLeaves();
 }
+/* The Earfeel fields of the filter, one small select a unit, made from what the library
+   has (stats.earfeel); none, and the row stays hidden, for a library without the scores. */
+function buildFeelFields() {
+  const box = $('mfFeel');
+  if (!box) return;
+  const units = feelUnits();
+  const key = units.map(u => u.id).join(',');
+  if (box.dataset.units === key) return;
+  box.dataset.units = key;
+  box.hidden = !units.length;
+  box.innerHTML = units.map(u => `<label class="mf"><span class="k">${esc(u.label)}</span>
+    <select data-feel="${esc(u.id)}" title="Only songs whose ${esc(u.label)} sits in the lowest third of your library (${esc(u.low || 'low')}) or the highest third (${esc(u.high || 'high')})">
+      <option value="">any</option><option value="low">${esc(u.low || 'low')}</option><option value="high">${esc(u.high || 'high')}</option>
+    </select></label>`).join('');
+}
 function paintFilter() {
   const f = curFilter;
   $('mfYearFrom').value = f.yf; $('mfYearTo').value = f.yt; $('mfRating').value = f.rating;
+  buildFeelFields();
+  document.querySelectorAll('#mfFeel select[data-feel]').forEach(s => { s.value = f.feel[s.dataset.feel] || ''; });
+  if ($('mfRediscover')) $('mfRediscover').checked = !!f.redisc;
+  paintRediscoverChip();
   $('mfGenreChips').innerHTML = f.genres.map((g, k) =>
     `<span class="gchip" data-k="${k}" title="Remove ${esc(g)}">${esc(g)} <b>&#10005;</b></span>`).join('');
   const sel = $('mfSmart');
@@ -735,6 +809,15 @@ function initMixFilter() {
     e.preventDefault();
     setFilter({ ...curFilter, genres: curFilter.genres.filter((_, k) => k !== +c.dataset.k) });
   });
+  $('mfFeel').addEventListener('change', e => {
+    const s = e.target.closest('select[data-feel]');
+    if (!s) return;
+    const feel = { ...curFilter.feel };
+    if (s.value) feel[s.dataset.feel] = s.value; else delete feel[s.dataset.feel];
+    setFilter({ ...curFilter, smart: '', feel });
+  });
+  $('mfRediscover').addEventListener('change', () =>
+    setFilter({ ...curFilter, smart: '', redisc: $('mfRediscover').checked }));
   $('mfSmart').addEventListener('focus', loadFilterLists);
   $('mfSmart').addEventListener('change', () => {
     const l = FILTER_LISTS.find(x => String(x.id) === $('mfSmart').value);
@@ -1278,7 +1361,7 @@ function renderRows(rows, opts = {}) {
   const mv = $('magicView'); if (mv) mv.hidden = true;
   $('diagView').hidden = true;
   $('diagUnavailable').hidden = true;
-  $('azBar').hidden = !(S.view === 'library' && !S.folder);
+  $('azBar').hidden = !(S.view === 'library' && !S.folder && !describing());
   // Missing Files owns two pieces of chrome: its "Check files now" button, and a body class
   // that stops the "Hide missing files" toggle from emptying the one view whose entire job
   // is listing missing files (see studio.css). Both live here, at the same choke point the
@@ -1405,7 +1488,9 @@ function repaintRowState() {
 
 function setHeaderSort() {
   // a fresh mix is in play order: the arrow left over from the Library would say otherwise
-  const live = S.view !== 'mix' || S._mixSorted;
+  // (and a described list is in best-match order until a column header is clicked)
+  const live = (S.view !== 'mix' || S._mixSorted)
+    && !(S.view === 'library' && describing() && !S._userSorted);
   document.querySelectorAll('thead th').forEach(th => {
     th.classList.toggle('sorted', live && th.dataset.sort === S.sort);
     th.classList.toggle('asc', live && th.dataset.sort === S.sort && !S.desc);
@@ -1638,8 +1723,18 @@ function moveRowNow(from, to) {
 }
 
 /* ------------------------------------------------------------------ views */
-const SMART_LABELS = { loved: 'Loved', toprated: 'Top Rated', recent: 'Recently Added',
+const SMART_LABELS = { rediscover: 'Rediscover', loved: 'Loved', toprated: 'Top Rated', recent: 'Recently Added',
   mostplayed: 'Most Played', neverplayed: 'Never Played', missing: 'Missing Files' };
+
+/* The chip in the Rediscover list's header: one click keeps every mix to these songs (the
+   mix filter's own box, Mix options, Only songs where), one more lets any song in again. */
+function paintRediscoverChip() {
+  const b = $('rediscoverOnly');
+  if (!b) return;
+  const on = !!curFilter.redisc && !curFilter.smart;
+  b.classList.toggle('on', on);
+  b.textContent = on ? 'Mixes pick only these: on' : 'Make mixes pick only these';
+}
 
 function setTableMode(grid) {
   $('tableWrap').classList.toggle('gridmode', grid);
@@ -1663,7 +1758,7 @@ function setTableMode(grid) {
 // user clicks a header) stays consistent across every page — paging past row 200
 // must not re-sort mid-scroll just because one call site forgot the guard.
 function applySortParams(p) {
-  if (!(S.smart && !S._userSorted)) { p.set('sort', S.sort); if (S.desc) p.set('desc', '1'); }
+  if (!((S.smart || describing()) && !S._userSorted)) { p.set('sort', S.sort); if (S.desc) p.set('desc', '1'); }
 }
 
 async function loadLibrary(resetOffset) {
@@ -1674,10 +1769,11 @@ async function loadLibrary(resetOffset) {
   S.folder = null;
   document.querySelectorAll('#folderTree li.on, #slList li.on').forEach(l => l.classList.remove('on'));
   // album-grid mode is a library-only presentation; delegate and stop.
-  if (S.viewMode === 'grid') { setTableMode(true); return loadAlbums(); }
+  // (a description is a ranked list of songs, so it is shown as the list even in grid mode)
+  if (S.viewMode === 'grid' && !describing()) { setTableMode(true); return loadAlbums(); }
   setTableMode(false);
   const smartName = S.smart ? SMART_LABELS[S.smart] : 'Library';
-  $('viewLabel').textContent = smartName;
+  $('viewLabel').textContent = describing() ? `Sounds like "${S.q}"` : smartName;
   $('btnBackLib').hidden = true;
   $('queueTools').hidden = true;
   markTree(S.smart ? null : 'library');
@@ -1686,13 +1782,33 @@ async function loadLibrary(resetOffset) {
   // let smart views apply their own natural sort unless the user has clicked a header
   applySortParams(p);
   p.set('offset', S.offset); p.set('limit', S.limit);
-  const j = await jget('/api/lib/tracks?' + p);
+  let j;
+  try { j = await jget('/api/lib/tracks?' + p); }
+  catch (e) {
+    if (!describing()) throw e;
+    // a description that could not be searched for says why where the count would be
+    S.total = 0; renderRows([]); $('viewSub').textContent = e.message; renderPager();
+    return;
+  }
   S.total = j.total;
   renderRows(j.rows);
   $('tableWrap').scrollTop = 0;
   setHeaderSort();
   const hrs = (j.seconds / 3600).toFixed(1);
   $('viewSub').textContent = `${fmt(j.total)} songs · ${hrs} h`;
+  if (describing()) {
+    const among = S.smart ? ` in ${smartName}` : '';
+    const narrowed = ['genre', 'artist', 'album'].some(k => S.facets[k].size) ? ' among what the panes above select' : '';
+    $('viewSub').textContent = j.total
+      ? `The ${fmt(j.total)} songs${among} that sound most like it${narrowed}, ${S._userSorted ? 'sorted by the column you clicked' : 'best match first'} · ${hrs} h`
+      : `No song${among}${narrowed} to compare with that description.`;
+  } else if (S.smart === 'rediscover') {
+    $('viewSub').innerHTML = j.total
+      ? `${fmt(j.total)} songs you rated 4 stars or more, or loved, and have not played here in the last year · ${hrs} h `
+        + '<button class="chip" id="rediscoverOnly" title="On: every mix you make picks only from these songs, whatever song it starts from. The same switch is in Mix options, under Only songs where"></button>'
+      : 'Nothing here yet. Songs you rate 4 stars or more, or mark loved, gather here when a year has passed since you played them. A song never played in Attune counts from the start.';
+    paintRediscoverChip();
+  }
   // Missing Files: an empty table there means one of two completely different things --
   // "every file is where it should be" or "nobody has ever looked" -- and it used to show
   // the same blank either way, because nothing in the window could start the check.
@@ -1729,6 +1845,9 @@ async function loadAlbums() {
   $('viewLabel').textContent = S.smart ? SMART_LABELS[S.smart] : 'Albums';
   $('btnBackLib').hidden = true; $('queueTools').hidden = true; $('pager').innerHTML = '';
   markTree(S.smart ? null : 'library');
+  // the same marking the song list does: without it a smart list stayed lit after leaving it
+  document.querySelectorAll('#tree li[data-smart]').forEach(l =>
+    l.classList.toggle('on', l.dataset.smart === S.smart));
   const p = facetQS();
   if (S.smart) p.set('smart', S.smart);
   const j = await jget('/api/lib/albums?' + p);
@@ -1977,10 +2096,13 @@ function queueStep(label, fn) { return History.snapStep(label, queueSnap, queueR
    which view. Select Artist / Album / Genre in the right-click menu change it. */
 function viewSnap() {
   return { view: S.view, playlist: S.playlist, plex: S.plex && S.plex.key, smart: S.smart, folder: S.folder, q: S.q,
+           describe: !!S.describe,
            facets: { genre: [...S.facets.genre], artist: [...S.facets.artist], album: [...S.facets.album] } };
 }
 async function viewRestore(v) {
   S.smart = v.smart; S.folder = v.folder; S.q = v.q; $('q').value = v.q || '';
+  if (v.describe && !describeCan()) { S.q = ''; $('q').value = ''; }
+  S.describe = !!v.describe && describeCan(); paintDescribe();
   for (const k of ['genre', 'artist', 'album']) S.facets[k] = new Set(v.facets[k]);
   if (v.view === 'mix') await showMix();
   else if (v.view === 'nowplaying') await showNowPlaying();
@@ -2388,6 +2510,8 @@ async function reopenView(v) {
   const f = (v.facets && typeof v.facets === 'object') ? v.facets : {};
   const picked = ['genre', 'artist', 'album'].some(k => Array.isArray(f[k]) && f[k].length);
   S.q = typeof v.q === 'string' ? v.q : ''; $('q').value = S.q;
+  if (v.describe && !describeCan()) { S.q = ''; $('q').value = ''; }
+  S.describe = !!v.describe && describeCan(); paintDescribe();
   for (const k of ['genre', 'artist', 'album']) S.facets[k] = new Set(Array.isArray(f[k]) ? f[k] : []);
   const view = v.view;
   if (view === 'mix' || view === 'magic') {
@@ -2964,6 +3088,9 @@ function markTree(v) {
 }
 
 function setViewMode(mode) {
+  if (mode === 'grid' && S.view === 'library' && describing()) {
+    toast('A description lists songs. Clear it to see album covers.'); return;
+  }
   if (S.viewMode === mode) return;
   S.viewMode = mode; store.set('viewMode', mode);
   // grid is a library-only presentation; snap to Library if we're elsewhere
@@ -4064,8 +4191,9 @@ function bindEvents() {
 
   // Smart Views fold shut by default and remember the choice. They open by themselves
   // when one of them is the view on screen, so the highlighted entry is never hidden.
+  const inSmartFold = () => (!!S.smart && S.smart !== 'rediscover') || S.view === 'failures';
   const paintSmartFold = () => {
-    const active = !!S.smart || S.view === 'failures';
+    const active = inSmartFold();
     const open = store.get('smartOpen', false) || active;
     document.body.classList.toggle('smartShut', !open);
     $('smartTog').textContent = open ? '▾' : '▸';
@@ -4073,7 +4201,7 @@ function bindEvents() {
   $('smartHead').onclick = () => {
     const open = !document.body.classList.contains('smartShut');
     store.set('smartOpen', !open);
-    if (open && (S.smart || S.view === 'failures')) { S.smart = ''; loadLibrary(true); }
+    if (open && inSmartFold()) { S.smart = ''; loadLibrary(true); }
     paintSmartFold();
   };
   paintSmartFold();
@@ -4241,13 +4369,27 @@ function bindEvents() {
   });
 
   // search (debounced)
-  let t; $('q').addEventListener('input', e => {
-    clearTimeout(t); t = setTimeout(() => { S.q = e.target.value.trim(); loadLibrary(true); }, 220);
+  // (a description waits a little longer than a word search: each one is worked out by
+  // the model, and Enter sends it at once)
+  let t;
+  const searchNow = v => { S.q = v.trim(); if (S.describe) S._userSorted = false; loadLibrary(true); };
+  $('q').addEventListener('input', e => {
+    clearTimeout(t); t = setTimeout(() => searchNow(e.target.value), S.describe ? 700 : 220);
   });
+  $('q').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && S.describe) { clearTimeout(t); searchNow(e.target.value); }
+  });
+  $('btnDescribe').addEventListener('click', e => { e.preventDefault(); setDescribe(!S.describe); });
 
   // steering reset (delegated — viewSub is re-rendered on every showMix)
   $('viewSub').addEventListener('click', e => {
     // reset rebuilds the list as the kind it is, from its own seed songs
+    if (e.target.id === 'rediscoverOnly') {
+      setFilter({ ...curFilter, smart: '', redisc: !(curFilter.redisc && !curFilter.smart) });
+      const inForce = filterWords(curFilter);
+      toast(inForce ? 'Mixes now pick only: ' + inForce : 'Mixes may pick any song again');
+      return;
+    }
     if (e.target.id !== 'steerReset' || S.seed == null) return;
     if (S.kind === 'blend' && S.seeds.length >= 2) doBlend(S.seeds.slice());
     else if (S.kind === 'adventure' && S.seedTail.length) doAdventure([S.seeds[0], S.seedTail[0]]);
@@ -5100,6 +5242,8 @@ async function initCore() {
 
   try { addEarfeelCols(S.stats.earfeel); renderHead(); }
   catch (e) { console.error('[core] Earfeel columns', e); }
+  try { paintFilter(); paintDescribe(); }
+  catch (e) { console.error('[core] the mix filter fields', e); }
 
   try {
     const s = S.stats;

@@ -105,3 +105,4 @@ dist-swap.log
 
 # git worktrees the desktop app creates for parallel sessions
 .claude/worktrees/
+src/models/clap_text.onnx

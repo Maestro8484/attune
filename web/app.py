@@ -90,6 +90,14 @@ def _load_hybrid():
     return mod
 
 
+def _load_describe():
+    """Import describe.py (src/describe.py) by path: songs by a description in words."""
+    spec = importlib.util.spec_from_file_location("attune_describe", os.path.join(SRC, "describe.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _load_engine_iface():
     """Import engine.py (src/engine.py) by path -- the common Engine/V2Engine/MusicIPAdapter
     interface search() and mix() route through, so the shell doesn't care which concrete
@@ -2956,6 +2964,7 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     # studio_mod is kept (not just its .register() return value) because libreload.py
     # needs the LibraryIndex class itself to build a throwaway instance off-lock.
     studio_mod = _load_studio()
+    describe_mod = _load_describe()
     lib = studio_mod.register(app, {
         "db_path": db_path,
         "eng": eng,
@@ -2971,6 +2980,11 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         "active_mix_tracks": _active_mix_tracks,
         "ledger": ledger.record,
         "locked": _locked,
+        # songs by a description in words (src/describe.py). The model file may sit in
+        # the program's own models folder or in a models folder beside the settings.
+        "describe_mod": describe_mod,
+        "describer": describe_mod.Describer(
+            extra_dirs=[os.path.join(cfgmod.config_dir(), "models")]),
     })
 
     # ---- user data: ratings / play counts / tag editor / ReplayGain (userdata.py).
