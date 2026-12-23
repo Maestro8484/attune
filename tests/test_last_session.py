@@ -194,6 +194,20 @@ def test_anything_in_a_song_place_is_survived(tmp_path):
     assert got["lastMix"] is None and got["vol"] == 0.2
 
 
+def test_a_key_that_only_looks_like_a_number_does_not_stop_the_saving(tmp_path):
+    """Found 2026-12-23 by the home-network-door reader: a superscript two passes
+    str.isdigit() and int() refuses it, so one such key in a mix's banLabel raised on that
+    send and on every send after it, and the window stopped keeping where it was."""
+    k = _kept(tmp_path, POOL)
+    assert k.put({"lastMix": {"seed": 3, "mix": [1], "banLabel": {"\u00b2": "x", "2": "y"}}}) is None
+    assert k.put({"vol": 0.5}) is None                # the next change still lands
+    k.flush()
+    moved = [p for n, p in enumerate(POOL) if n != 0]
+    got = _kept(tmp_path, moved).for_window()         # and renumbering does not raise
+    assert got["vol"] == 0.5
+    assert got["lastMix"]["banLabel"] == {str(moved.index(POOL[2])): "y"}
+
+
 # ------------------------------------------------------------------ what is refused
 
 def test_only_plain_item_names_are_taken(tmp_path):

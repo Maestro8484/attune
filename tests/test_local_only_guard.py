@@ -82,7 +82,8 @@ def test_another_machine_reads_only_by_this_pcs_own_name(client):
 # machine. The browser names the page in Origin and the address it asked for in Host, and
 # a page cannot change either. These hold the guard to both.
 
-GUARD_WORDS = ("Attune machine itself", "not Attune's own", "own window can change")
+GUARD_WORDS = ("Attune machine itself", "not Attune's own", "own window can change",
+               "another web site cannot ask")
 
 
 def _guard_refused(r):
@@ -124,3 +125,35 @@ def test_attunes_own_window_is_let_through_under_each_name_for_this_machine(clie
             r = client.post("/api/settings", json={"playlist_name": "x"}, environ_base=LOCAL,
                             base_url=here, headers=headers)
             assert not _guard_refused(r), (here, headers, r.get_json(silent=True))
+
+
+# ---------------------------------------------------- a read sent blind by another site
+# Found 2026-12-23 by the home-network-door reader: a GET carries no Origin, so a page from
+# any web site could send one to Attune without seeing the answer, and one such GET with a
+# long rule set held the window for 19 to 28 seconds on a 21,183-song library. The browser
+# says where a request came from in Sec-Fetch-Site, on reads too.
+
+def _api_reads(app):
+    return [_concrete(r) for r in app.url_map.iter_rules()
+            if "GET" in (r.methods or ()) and r.rule.startswith("/api/")]
+
+
+def test_a_page_from_another_site_cannot_read_or_ask_anything(client):
+    reads = _api_reads(client.application)
+    assert len(reads) > 20, "the URL map lost its reads"
+    let_in = [u for u in reads
+              if not _guard_refused(client.get(u, environ_base=LOCAL,
+                                               headers={"Sec-Fetch-Site": "cross-site"}))]
+    assert not let_in, "answered a page from another site:\n" + "\n".join(let_in)
+    r = client.get("/api/lib/stats", environ_base=LOCAL, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403 and "another web site" in r.get_json()["error"]
+
+
+def test_attunes_own_page_a_typed_address_and_a_script_still_read(client):
+    for said in ("same-origin", "none", "same-site", None):
+        headers = {"Sec-Fetch-Site": said} if said else {}
+        r = client.get("/api/lib/stats", environ_base=LOCAL, headers=headers)
+        assert r.status_code == 200, said
+    # the page itself may be opened by a link on another site: only /api/ is closed
+    r = client.get("/studio", environ_base=LOCAL, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 200

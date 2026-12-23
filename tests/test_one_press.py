@@ -220,9 +220,20 @@ def test_a_press_that_makes_no_mix_leaves_the_filter_as_it_was():
     js = open(STUDIO_JS, encoding="utf-8").read()
     body = js[js.index("async function ruleMix("):js.index("function rediscoverMix(")]
     # nothing passes: said, and the filter is not touched (the return comes before setFilter)
-    assert body.index("if (j.i == null) return toast(none") < body.index("setFilter(f);")
+    assert body.index("if (j.i == null) {") < body.index("return toast(say ||") < body.index("setFilter(f);")
     # the mix failed: back to the filter that was there
-    assert "else setFilter(was);" in body
+    assert body.index("} else {") < body.index("setFilter(was);")
+    # songs pass but too few for a mix (one favorite waiting, 2026-12-23): the mix on screen
+    # is never replaced by an empty list, and the press says why
+    assert "const o = { unlessEmpty: true };" in body and "await doMix(j.i, o);" in body
+    assert "if (o.empty) toast(few ||" in body
+    mixfrom = js[js.index("async function mixFrom("):js.index("function noteStop(")]
+    keeps = mixfrom.index("if (held && !(j.tracks || []).some(x => x.i !== seedI))")
+    assert keeps < mixfrom.index("S.seed = seedI;") and keeps < mixfrom.index("S.mix = ")
+    # Rediscover with favorites that were all played lately says that, not "go and love songs"
+    assert "return ruleMix({ redisc: true }, rediscoverNone, null," in js
+    none = js[js.index("async function rediscoverNone("):js.index("const FEEL_FAR_LOW")]
+    assert "played " in none and "/api/mix/leaves?" in none and "field: 'loved'" in none
     # music starts only for the mix this press made
     assert "S.mix !== before && S.mix.length && S.mix[0] === j.i" in body
     words = js[js.index("async function describeMix("):js.index("async function ruleMix(")]

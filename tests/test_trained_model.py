@@ -196,6 +196,8 @@ def test_the_download_tool_and_the_data_sheet_pin_the_same_file():
 def test_the_way_across(stand_ins, tmp_path, capsys):
     import refingerprint
     dbp = build_db(str(tmp_path), fingerprints=True)
+    for (p,) in sqlite3.connect(dbp).execute("SELECT path FROM tracks"):
+        open(p, "wb").close()                             # the music is where the library says
     conn = sqlite3.connect(dbp)
     old = dict(conn.execute("SELECT path, vec FROM clap"))
     conn.close()
@@ -256,6 +258,8 @@ def test_text_search_asks_the_library_which_text_half(tmp_path, monkeypatch):
 def test_a_backup_that_does_not_hold_the_library_stops_the_way_across(stand_ins, tmp_path, monkeypatch, capsys):
     import refingerprint
     dbp = build_db(str(tmp_path), fingerprints=True)
+    for (p,) in sqlite3.connect(dbp).execute("SELECT path FROM tracks"):
+        open(p, "wb").close()                             # the music is where the library says
     monkeypatch.setattr(refingerprint, "backup", lambda _db: None)
     assert refingerprint.main(["--db", dbp, "--yes"]) == 2
     assert says(dbp) == (None, N) and "Nothing was changed" in capsys.readouterr().out

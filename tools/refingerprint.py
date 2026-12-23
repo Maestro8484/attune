@@ -80,6 +80,10 @@ def main(argv=None):
         print("refingerprint: nothing was changed (no --yes).")
         return 0
 
+    stop = embed_onnx.out_of_reach_refusal(a.db)
+    if stop:
+        print("refingerprint: REFUSED - " + stop)
+        return 1
     dest = backup(a.db)
     if dest is None:
         print("refingerprint: FAILED - the backup does not hold what the library holds. Nothing was changed.")

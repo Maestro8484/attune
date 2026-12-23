@@ -177,3 +177,60 @@ def test_the_words_a_rule_is_shown_as():
     # how "up to 1979" is asked without letting in songs with no year
     assert d({"conditions": [{"field": "year", "op": "between", "value": [1, 1979]}]}) == "year is 1979 or earlier"
     assert smartlists.fields_used({"conditions": [{"field": "year"}, {"field": "genre"}, "junk"]}) == {"year", "genre"}
+
+
+# ------------------------------------------------- a rule set sent with a request has a size
+# Found 2026-12-23 by the home-network-door reader: every rule is tried against every song
+# while the window waits, nothing limited how many could be sent, and 700 of them held a
+# 21,183-song library for 19 to 28 seconds.
+
+def _many(n):
+    return {"match": "all", "conditions": [{"field": "year", "op": "gte", "value": 0}] * n}
+
+
+def test_a_rule_set_too_long_to_try_against_every_song_is_refused_in_words(client):
+    import smartlists
+    for url in ("/api/mix/leaves?", "/api/recipe/genius_seed?", "/api/mix?i=0&size=5&"):
+        r = client.get(url + q(_many(smartlists.MAX_RULES + 1)))
+        assert r.status_code == 400, url
+        assert "at most" in r.get_json()["error"], r.get_json()
+    assert client.get("/api/mix/leaves?" + q(_many(smartlists.MAX_RULES))).status_code == 200
+    wide = {"match": "all", "conditions": [
+        {"field": "genre", "op": "is", "value": ["B"] * (smartlists.MAX_VALUES + 1)}]}
+    r = client.get("/api/mix/leaves?" + q(wide))
+    assert r.status_code == 400 and "values" in r.get_json()["error"]
+
+
+def test_an_auto_playlist_kept_in_the_library_has_no_such_limit():
+    """The limit is on what a request carries. A long auto-playlist somebody saved years ago
+    still opens: evaluate() takes any number of rules."""
+    import smartlists
+
+    class Lib:
+        n = 3
+        year = [1990, 2000, 2010]
+        SORTS = {}
+    got = smartlists.evaluate(Lib(), {"match": "all", "conditions": [
+        {"field": "year", "op": "gte", "value": 1995}] * (smartlists.MAX_RULES * 3)})
+    assert got == [1, 2]
+
+
+def test_a_malformed_rule_set_is_answered_with_a_sentence_never_a_server_error(client):
+    bad = [
+        {"match": "all", "conditions": ["year"]},
+        {"match": "all", "conditions": [None]},
+        {"match": "all", "conditions": [{"field": ["year"], "op": "gte", "value": 1}]},
+        {"match": "all", "conditions": [{"field": {"a": 1}, "op": "gte", "value": 1}]},
+        {"match": "all", "conditions": [{"field": "year", "op": "gte", "value": 1}], "limit": [1]},
+        {"match": "all", "conditions": [{"field": "year", "op": "gte", "value": 1}], "limit": "abc"},
+    ]
+    for rules in bad:
+        for url in ("/api/mix/leaves?", "/api/recipe/genius_seed?"):
+            r = client.get(url + q(rules))
+            assert r.status_code == 400, (url, rules, r.status_code)
+            said = r.get_json()["error"]
+            assert "Traceback" not in said and "literal" not in said and "object" not in said, said
+    # Infinity is not JSON a browser can send, but Python's reader takes it
+    r = client.get("/api/mix/leaves?rules=" + urllib.parse.quote(
+        '{"match":"all","conditions":[{"field":"year","op":"gte","value":1}],"limit":Infinity}'))
+    assert r.status_code == 400 and "whole number" in r.get_json()["error"]

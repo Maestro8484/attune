@@ -396,7 +396,9 @@ function paintDescribe() {
   if (!b) return;
   b.classList.toggle('on', !!S.describe);
   b.setAttribute('aria-pressed', S.describe ? 'true' : 'false');
-  $('q').placeholder = S.describe ? 'Describe a sound: calm piano, driving rock' : 'Search all  ( / )';
+  // short enough to read in the box at its narrowest; the examples are in the hover text
+  $('q').placeholder = S.describe ? 'Describe a sound' : 'Search all  ( / )';
+  $('q').title = S.describe ? 'Type what you want to hear, for example: calm piano, driving rock, sad and slow' : '';
 }
 function setDescribe(on) {
   if (on && !describeCan()) {
@@ -736,6 +738,8 @@ function paintFilter() {
   const words = filterWords(f);
   $('filterPill').hidden = !words;
   $('filterPillText').textContent = words ? 'only: ' + words : '';
+  // said whole on hover: the pill is cut short with "..." when the top bar is tight
+  $('filterPill').title = words ? `Mixes pick only: ${words}. Click to change it; the x lets any song in again.` : '';
   $('mfClear').hidden = !words;
 }
 /* "leaves 2,204 of 21,183 songs", asked of the server as the fields change. */
@@ -1808,7 +1812,7 @@ async function loadLibrary(resetOffset) {
     $('viewSub').innerHTML = j.total
       ? `${fmt(j.total)} songs you rated 4 stars or more, or loved, and have not played here in the last year · ${hrs} h `
         + '<button class="chip" id="rediscoverOnly" title="On: every mix you make picks only from these songs, whatever song it starts from. The same switch is in Mix options, under Only songs where"></button>'
-      : 'Nothing here yet. Songs you rate 4 stars or more, or mark loved, gather here when a year has passed since you played them. A song never played in Attune counts from the start.';
+      : 'Nothing here yet. Songs you rate 4 stars or more, or love, show here once you have not played them in Attune for a year (never played counts).';
     paintRediscoverChip();
   }
   // Missing Files: an empty table there means one of two completely different things --
@@ -2138,6 +2142,8 @@ async function mixFrom(seedI, opts) {
                  + 'Rescan library.', true);
   }
   if (seedI == null) return toast('Select a track first', true);
+  const held = (opts && opts.unlessEmpty) ? { ban: S.ban, banArtists: S.banArtists,
+    likedArtists: S.likedArtists, dislikedArtists: S.dislikedArtists, banLabel: S.banLabel } : null;
   // A brand-new mix starts clean; a filter-driven re-mix keeps the filters.
   if (!(opts && opts.keepFilters)) {
     S.ban = []; S.banArtists = []; S.likedArtists = []; S.dislikedArtists = [];
@@ -2153,6 +2159,9 @@ async function mixFrom(seedI, opts) {
   $('btnMix').disabled = true;
   try {
     const j = await jget('/api/mix?' + p);
+    // A one-press mix (ruleMix) that would come out empty changes nothing at all: the
+    // caller says why, and the mix on screen, its votes and its undo history stay put.
+    if (held && !(j.tracks || []).some(x => x.i !== seedI)) { Object.assign(S, held); opts.empty = true; return; }
     // A re-mix keeps the seed songs it was built from (a Blend's, an Adventure's ends);
     // a new mix has just the one.
     if (!(opts && opts.keepFilters) || !isSeed(seedI)) { S.seeds = [seedI]; S.seedTail = []; S.kind = 'mix'; }
@@ -2376,7 +2385,7 @@ function bestFew(rows, n) {
 async function describeMix() {
   const said = $('q').value.trim();
   if (!S.describe || !said) return toast('Turn Describe on and type what you want to hear first', true);
-  if (onePressBusy) return;
+  if (onePressBusy) return toast('Still making the last mix: press again when it is on screen');
   onePressBusy = true;
   try {
     // pressed before the list caught up with the typing: the box is what is meant
@@ -2401,13 +2410,15 @@ async function describeMix() {
    button said, nothing more). When no song passes, `none` says why and what to do, and
    the filter is left as it was. `startRules`, when given, is a narrower rule the starting
    song is looked for among first (the far end of a sensation), falling back to the
-   filter's own rule when nothing passes the narrower one. */
-async function ruleMix(filter, none, startRules) {
+   filter's own rule when nothing passes the narrower one. `none` may be a function that
+   answers with the sentence. `few` is said when songs pass but too few to make a mix:
+   the mix that was on screen is put back, never left replaced by an empty list. */
+async function ruleMix(filter, none, startRules, few) {
   if (S.stats && !(S.stats.songs || 0)) {
     return toast('No music to mix yet. Add your music folder in Preferences, then press '
                  + 'Rescan library.', true);
   }
-  if (onePressBusy) return;
+  if (onePressBusy) return toast('Still making the last mix: press again when it is on screen');
   onePressBusy = true;
   const was = curFilter;
   try {
@@ -2426,20 +2437,49 @@ async function ruleMix(filter, none, startRules) {
       }
       if (!j || j.i == null) j = await jget('/api/recipe/genius_seed?' + p);
     } catch (e) { return toast(e.message, true); }
-    if (j.i == null) return toast(none || 'No song passes that, so there is nothing to make a mix from', true);
+    if (j.i == null) {
+      const say = typeof none === 'function' ? await none() : none;
+      return toast(say || 'No song passes that, so there is nothing to make a mix from', true);
+    }
     setFilter(f);
     const before = S.mix;
-    await doMix(j.i);
+    // unlessEmpty: when nothing would be picked, the mix on screen is left exactly as it
+    // is. With one favorite waiting the press used to leave "0 tracks" where a 55-song
+    // mix had been (seen 2026-12-23).
+    const o = { unlessEmpty: true };
+    await doMix(j.i, o);
     if (S.mix !== before && S.mix.length && S.mix[0] === j.i) {
       Player.playList(S.mix, 0);
       toast(`Mixes now pick only: ${filterWords(f)}. The x beside those words in the top bar lets any song in again`);
-    } else setFilter(was);           // no mix came of it: the filter goes back to what it was
+    } else {
+      setFilter(was);                // no mix came of it: the filter goes back to what it was
+      if (o.empty) toast(few || 'Too few songs pass that to make a mix from, so nothing was changed', true);
+    }
   } finally { onePressBusy = false; }
 }
 function rediscoverMix() {
-  return ruleMix({ redisc: true },
-    'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
-    + 'ones you have not played here in the last year are what this mixes from.');
+  return ruleMix({ redisc: true }, rediscoverNone, null,
+    'Too few of your favorites are waiting to be rediscovered to make a mix from, so '
+    + 'nothing was changed. Rate a few more songs 4 stars or more, or mark them loved.');
+}
+/* Why Rediscover has nothing: no favorites at all, or favorites that were all played in
+   the last year. A newcomer who loves songs while listening is in the second case, and
+   "go and love some songs" was the wrong thing to tell them (seen 2026-12-23). */
+async function rediscoverNone() {
+  let n = 0;
+  try {
+    const p = new URLSearchParams();
+    if (curCollection) p.set('collection', curCollection);
+    p.set('rules', JSON.stringify({ match: 'any', conditions: [
+      { field: 'rating', op: 'gte', value: 4 }, { field: 'loved', op: 'is', value: true }] }));
+    n = (await jget('/api/mix/leaves?' + p)).leaves || 0;
+  } catch (e) { /* the plain sentence below still holds */ }
+  if (n) {
+    return `Nothing to rediscover yet. Your ${n} favorite${n === 1 ? ' was' : 's were all'} played `
+      + 'here in the last year, and a favorite comes up once it has gone a year unplayed.';
+  }
+  return 'Nothing to rediscover yet. Rate a few songs 4 stars or more, or mark them loved: the '
+    + 'ones you have not played here in the last year are what this mixes from.';
 }
 /* The mix is held to the third of the library at that end, the same third the choice in
    Options keeps to. The starting song comes from the far tenth of it, so the song the mix
@@ -2987,7 +3027,11 @@ async function showFailures() {
       album: r.album, genre: r.genre, year: r.year, rating: 0, plays: 0,
       seconds: r.seconds, status: r.state, why: r.why, unmixable: true, tip: r.path })));
     const parts = [];
-    if (j.pending) parts.push(`${fmt(j.pending)} still waiting to be analyzed`);
+    // a library from Attune 0.1: the waiting songs are read already, and wait for the library
+    // to be brought across, which a rescan does not do
+    if (j.pending) parts.push(j.earlier
+      ? `${fmt(j.pending)} waiting for this library's sound fingerprints to be brought across (Preferences, Library, Sound fingerprints)`
+      : `${fmt(j.pending)} still waiting to be analyzed`);
     if (j.unanalyzable) parts.push(`${fmt(j.unanalyzable)} Attune cannot use`);
     $('viewSub').textContent = `${fmt(j.total)} of ${fmt(j.db_tracks)} tracks are in no mix`
       + (parts.length ? `: ${parts.join(', ')}. ` : '. ')
@@ -3234,6 +3278,10 @@ function markTree(v) {
   document.querySelectorAll('#tree li[data-view]').forEach(l =>
     l.classList.toggle('on', l.dataset.view === v));
   document.querySelectorAll('#plList li, #plxList li').forEach(l => l.classList.remove('on'));
+  // a smart row (Rediscover, Recently added...) is lit only while its list is the one
+  // on screen: it used to stay lit beside Library, Mix and Now Playing (seen 2026-12-23)
+  document.querySelectorAll('#tree li[data-smart]').forEach(l =>
+    l.classList.toggle('on', !v && !!S.smart && l.dataset.smart === S.smart));
   if (S._paintSmartFold) S._paintSmartFold();
 }
 

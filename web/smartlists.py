@@ -77,6 +77,8 @@ def _earfeel_get(name):
 
 def _field(field):
     """(kind, getter) for a rule field, or None when there is no such field."""
+    if not isinstance(field, str):
+        return None
     if field in FIELDS:
         return FIELDS[field]
     if (isinstance(field, str) and field.startswith(EARFEEL_PREFIX)
@@ -126,6 +128,35 @@ def _num(v, default=0.0):
         return default
 
 
+MAX_RULES = 60          # rules in one rule set sent with a request
+MAX_VALUES = 300        # values in all its "any of" lists together
+
+
+def check_size(rules):
+    """Raise ValueError when a rule set sent with a request is too big to try against every
+    song while the window waits. Not applied to an auto-playlist kept in the library."""
+    conds = rules.get("conditions") or []
+    if len(conds) > MAX_RULES:
+        raise ValueError(f"a filter takes at most {MAX_RULES} rules, and this one has {len(conds)}")
+    values = sum(len(c.get("value")) for c in conds
+                 if isinstance(c, dict) and isinstance(c.get("value"), (list, tuple)))
+    if values > MAX_VALUES:
+        raise ValueError(f"a filter takes at most {MAX_VALUES} values in its lists, and this one has {values}")
+
+
+def _limit(v):
+    """The "limit" of a rule set as a whole number, 0 for none. Raises ValueError."""
+    if v in (None, "", False):
+        return 0
+    try:
+        f = float(v)
+        if f != f or f in (float("inf"), float("-inf")):
+            raise ValueError
+        return int(f)
+    except (TypeError, ValueError):
+        raise ValueError("limit must be a whole number")
+
+
 def _make_num(field, op, val, get):
     if op not in NUM_OPS:
         raise ValueError(f"op {op!r} not valid for {field}")
@@ -142,6 +173,8 @@ def _make_num(field, op, val, get):
 
 def _make_predicate(cond):
     """Compile one condition dict into a fn(lib, i)->bool. Raises ValueError on a bad rule."""
+    if not isinstance(cond, dict):
+        raise ValueError("each rule must have a field, an op and a value")
     field = cond.get("field")
     op = cond.get("op")
     val = cond.get("value")
@@ -244,6 +277,8 @@ def describe(rules):
 
     parts = []
     for c in rules.get("conditions") or []:
+        if not isinstance(c, dict):
+            continue
         field, op, v = c.get("field"), c.get("op"), c.get("value")
         kind = (_field(field) or ("text",))[0]
         name = _FIELD_WORDS.get(field, str(field))
@@ -319,7 +354,7 @@ def evaluate(lib, rules):
         idxs.sort(key=keyf, reverse=bool(rules.get("desc")))
     elif isinstance(sort, str) and sort in lib.SORTS:                     # any other saved key: fall back to table order
         idxs.sort(key=lambda i: lib.SORTS[sort](lib, i), reverse=bool(rules.get("desc")))
-    limit = int(rules.get("limit") or 0)
+    limit = _limit(rules.get("limit"))
     if limit > 0:
         idxs = idxs[:limit]
     return idxs

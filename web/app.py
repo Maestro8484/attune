@@ -645,6 +645,11 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
                 raise ValueError("rules must be a rule set in JSON")
         if not isinstance(raw, dict) or not isinstance(raw.get("conditions") or [], list):
             raise ValueError("rules must be a rule set with a list of conditions")
+        # Every rule is tried against every song while the window waits, and a GET can be
+        # sent by anything that can reach this address: 700 rules held a 21,183-song
+        # library for 19 to 28 seconds (ISSUES.md row 172). An auto-playlist kept in the
+        # library is not sent this way and has no limit.
+        smartlists.check_size(raw)
         return raw if raw.get("conditions") else None
 
     def _collection_arg(source=None):
@@ -2472,6 +2477,11 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
     _PLEX_KEYS = ("plex_url", "plex_token", "plex_section_key",
                  "plex_machine_id", "plex_server_name")
 
+    def _bundled_ffmpeg(meipass, exe_dir):
+        """Where a built Attune keeps its own ffmpeg, most likely first."""
+        return (os.path.join(exe_dir, "analyzer", "_internal", "attune", "bin", "ffmpeg.exe"),
+                os.path.join(meipass, "attune", "bin", "ffmpeg.exe"))
+
     def _find_ffmpeg():
         """The ffmpeg the ANALYSIS step would actually use, for a read-only status line
         (contract CONNECT_2026-09-20 B -- ffmpeg_path was dropped from Preferences
@@ -2481,9 +2491,14 @@ def create_app(db_path, engine_name="musicip", musicip_url="http://localhost:100
         import shutil
         import sys
         if getattr(sys, "frozen", False):
-            bundled = os.path.join(getattr(sys, "_MEIPASS", ""), "attune", "bin", "ffmpeg.exe")
-            if os.path.isfile(bundled):
-                return bundled
+            # The copy that comes with Attune sits with the analyzer program, not with the
+            # window: looking only beside the window said "not found" on a PC with no
+            # ffmpeg of its own, while songs were being read with the bundled one
+            # (seen in a clean Windows Sandbox, 2026-12-23).
+            for bundled in _bundled_ffmpeg(getattr(sys, "_MEIPASS", ""),
+                                           os.path.dirname(sys.executable)):
+                if os.path.isfile(bundled):
+                    return bundled
         return shutil.which("ffmpeg") or ""
 
     def _public_settings(s):

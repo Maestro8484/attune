@@ -48,8 +48,10 @@ NOT_OURS = "that address is not Attune's own"
 AT_THE_PC = "only available on the Attune machine itself"
 OWN_WINDOW = "only Attune's own window can change things"
 OWN_PAGE = "only Attune's own page can change things"
+OTHER_SITE = "a page from another web site cannot ask Attune for anything"
 GUARD_WORDS = ("home network can reach", "not Attune's own",
-               "Attune machine itself", "own window can change", "own page can change")
+               "Attune machine itself", "own window can change", "own page can change",
+               "another web site cannot ask")
 
 HOME = frozenset({
     # the page itself
@@ -170,6 +172,20 @@ def _refuse(words, code=403):
     return jsonify(ok=False, error=words), code
 
 
+def from_another_site(request):
+    """True when the browser itself says this request to /api/ was made by a page from
+    another web site. Sec-Fetch-Site is set by the browser on reads as well as writes and a
+    page cannot change it, so it closes what Origin leaves open: a GET carries no Origin,
+    and a page from anywhere could send one blind (a long rule set held the window for 19
+    to 28 seconds, a description search loaded the 501 MB model; ISSUES.md row 172). Our
+    own page says same-origin, a typed address says none, and a caller that is not a
+    browser sends nothing, so none of them is touched. Browsers send the header only to
+    an address they trust, which 127.0.0.1 and localhost are and a plain home-network
+    address is not: there the size limit on a rule set (web/app.py) is the bound."""
+    return (request.path.startswith("/api/")
+            and (request.headers.get("Sec-Fetch-Site") or "").strip().lower() == "cross-site")
+
+
 def is_network_caller(request):
     return bool(request.environ.get(LAN_MARK)) or request.remote_addr not in LOOPBACK
 
@@ -182,6 +198,8 @@ def decide(request):
         # this PC: the rules of 2026-12-19, unchanged
         if not names_this_machine(request.host):
             return _refuse(NOT_OURS)
+        if from_another_site(request):
+            return _refuse(OTHER_SITE)
         if method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("Origin")
             if origin is not None and urlsplit(origin).netloc.lower() != request.host.lower():
@@ -195,6 +213,8 @@ def decide(request):
         return _refuse(OUTSIDE)
     if not names_us_on_the_network(request.host):
         return _refuse(NOT_OURS)                  # another site's name pointed at this PC
+    if from_another_site(request):
+        return _refuse(OTHER_SITE)
     if method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("Origin")
         if origin is None or urlsplit(origin).netloc.lower() != request.host.lower():

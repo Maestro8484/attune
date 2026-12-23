@@ -140,6 +140,60 @@ def _webview2_present():
     return False
 
 
+## ---- a zip that Windows marked as downloaded ------------------------------------------
+# A zip downloaded with a browser carries a mark (the Zone.Identifier stream), Explorer's
+# own unzip copies that mark onto every file, and .NET then refuses to load the marked
+# Python.Runtime.dll: Attune never opened, and all the person saw was a box titled
+# "Unhandled exception in script" with a Python traceback (seen 2026-12-23 in a clean
+# Windows Sandbox, on the portable zip of 0.3.0). The installer's files are never marked.
+# Attune does not take the mark off itself: a program that strips that mark from its own
+# files is doing what Windows put the mark there to stop. It says what to do instead.
+
+def _runtime_dll():
+    return os.path.join(getattr(sys, "_MEIPASS", ""), "pythonnet", "runtime", "Python.Runtime.dll")
+
+
+def _marked_as_downloaded(path=None):
+    """True when Windows has marked this file as coming from the internet or a restricted
+    site (zone 3 or 4). False for an unmarked file, a missing one, or a disk that keeps no
+    such marks."""
+    if os.name != "nt" or os.environ.get("ATTUNE_IGNORE_DOWNLOAD_MARK") == "1":
+        return False
+    if path is None:
+        if not getattr(sys, "frozen", False):
+            return False
+        path = _runtime_dll()
+    try:
+        with open(path + ":Zone.Identifier", "r", encoding="utf-8", errors="replace") as f:
+            mark = f.read(2000)
+    except OSError:
+        return False
+    for line in mark.splitlines():
+        name, _eq, value = line.partition("=")
+        if name.strip().lower() == "zoneid" and value.strip().isascii() and value.strip().isdigit():
+            return int(value.strip()) >= 3
+    return False
+
+
+def _say_marked_as_downloaded():
+    text = ("Windows has marked Attune's files as downloaded from the internet, and it "
+            "will not let the window start while they are marked. This happens when the "
+            "zip is unzipped with Windows itself.\n\n"
+            "To fix it: delete this unzipped folder. Right-click the zip you downloaded, "
+            "choose Properties, tick Unblock at the bottom, and press OK. Then unzip it "
+            "again and start Attune.\n\n"
+            "The installer (AttuneSetup) does not have this step.")
+    print("Attune desktop - the unzipped files carry Windows' downloaded mark; "
+          "unblock the zip and unzip it again")
+    try:
+        import ctypes
+        MB_OK, MB_ICONWARNING, MB_SETFOREGROUND = 0x0, 0x30, 0x10000
+        ctypes.windll.user32.MessageBoxW(
+            0, text, "Attune's files need unblocking", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND)
+    except Exception:              # no user32 for some reason: the print above stands
+        pass
+
+
 def _say_webview2_missing():
     text = ("Attune needs a Windows component that is not installed on this computer: "
             "Microsoft Edge WebView2 Runtime. It draws Attune's window.\n\n"
@@ -408,6 +462,15 @@ class _BootGate:
     def __call__(self, environ, start_response):
         path = environ.get("PATH_INFO", "")
         if path == "/api/boot":
+            # Only under this machine's own name: a page that had another site's name
+            # pointed at this PC could read the version and the start-up error here, while
+            # the app behind the gate refused it everything else (seen 2026-12-23).
+            host = (environ.get("HTTP_HOST") or "").strip().lower()
+            name = host.rsplit(":", 1)[0].strip("[]") if not host.endswith("]") else host.strip("[]")
+            if name not in ("", "127.0.0.1", "localhost", "::1"):
+                return self._text(start_response, json.dumps(
+                    {"ok": False, "error": "that address is not Attune's own"}),
+                    "application/json", status="403 FORBIDDEN")
             payload = {"ready": self.real is not None,
                        "phase": self.phase, "error": self.error,
                        "version": _app_version()}
@@ -491,6 +554,9 @@ def main():
     # forever (see _webview2_present). One sentence and out beats a dead window.
     if not _webview2_present():
         _say_webview2_missing()
+        return
+    if _marked_as_downloaded():
+        _say_marked_as_downloaded()
         return
 
     # ---- window first, library second -------------------------------------------------

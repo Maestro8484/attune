@@ -117,6 +117,7 @@ def test_renew_is_only_for_this_machine(client):  # noqa: F811
 
 def test_start_over_copies_clears_and_marks_an_earlier_library(stand_ins, tmp_path, capsys):  # noqa: F811
     dbp = build_db(str(tmp_path), fingerprints=True)
+    _touch_songs(dbp)                                     # the music is where the library says
     conn = sqlite3.connect(dbp)
     old = dict(conn.execute("SELECT path, vec FROM clap"))
     conn.close()
@@ -169,3 +170,54 @@ def test_a_scan_into_an_earlier_library_says_where_the_control_is(tmp_path):
     job._run([], "", ())
     assert "Sound fingerprints" in job.error and "rc=" not in job.error
     assert job.running is False
+
+
+# ------------------------------------------- the crossing when the music cannot be reached
+# Found 2026-12-23 by the old-libraries reader: on a 0.1.0 library whose files were not there,
+# "Fingerprint every song again" cleared all 40 fingerprints, read nothing ("40/40 ok=0
+# err=40"), ended "done", and the library made no mix until its copy was put back by hand.
+
+def _touch_songs(dbp, keep=None):
+    conn = sqlite3.connect(dbp)
+    paths = [p for (p,) in conn.execute("SELECT path FROM tracks ORDER BY path")]
+    conn.close()
+    for p in (paths if keep is None else paths[:keep]):
+        open(p, "wb").close()
+    return paths
+
+
+def test_start_over_clears_nothing_while_the_music_is_out_of_reach(stand_ins, tmp_path):  # noqa: F811
+    dbp = build_db(str(tmp_path), fingerprints=True)          # no song file exists
+    conn = sqlite3.connect(dbp)
+    old = dict(conn.execute("SELECT path, vec FROM clap"))
+    conn.close()
+    with pytest.raises(SystemExit) as stop:
+        embed_onnx.start_over(dbp)
+    said = str(stop.value)
+    assert f"{N} of this library's {N} songs" in said and "nothing was cleared" in said
+    assert "cannot be reached" in said and "t00.mp3" in said
+    conn = sqlite3.connect(dbp)
+    assert dict(conn.execute("SELECT path, vec FROM clap")) == old      # every fingerprint is still there
+    conn.close()
+    assert says(dbp) == (None, N)                                       # and it is still the earlier kind
+    assert not [f for f in os.listdir(tmp_path) if "before-refingerprint" in f]
+
+
+def test_a_few_files_that_are_gone_do_not_stop_the_crossing(stand_ins, tmp_path, capsys):  # noqa: F811
+    dbp = build_db(str(tmp_path), fingerprints=True)
+    _touch_songs(dbp, keep=N - 1)                              # one file in N is gone for good
+    assert embed_onnx.files_out_of_reach(dbp)[:2] == (1, N)
+    assert N >= embed_onnx.OUT_OF_REACH_ONE_IN, "the stand-in library is too small for this check"
+    embed_onnx.start_over(dbp)
+    assert f"cleared {N}" in capsys.readouterr().out
+    assert says(dbp) == (TRAINED, 0)
+
+
+def test_not_mixable_tells_an_earlier_library_where_to_go_never_to_rescan():
+    """Same reader: a new song read into a 0.1 library was shown as waiting on a rescan."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "web"))
+    import studio
+    usual = studio._why_sentences("", True, 79, False)
+    earlier = studio._why_sentences("", True, 79, False, True)
+    assert "Rescan" in usual
+    assert "Rescan" not in earlier and "Sound fingerprints" in earlier

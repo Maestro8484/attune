@@ -68,10 +68,16 @@ def refs(state):
                 found.extend(lm[k])
         if isinstance(lm.get("banLabel"), dict):
             for k in lm["banLabel"]:
-                if isinstance(k, str) and k.isdigit():
+                if _is_number_key(k):
                     found.append(int(k))
     # a hand-edited file or a bad sender can put anything in those places
     return {i for i in found if _is_index(i)}
+
+
+def _is_number_key(k):
+    """A song number written as a key: plain digits only. str.isdigit() also says yes to a
+    superscript two, which int() refuses; one such key stopped every later save."""
+    return isinstance(k, str) and k.isascii() and k.isdigit()
 
 
 def remap(state, new_of):
@@ -113,7 +119,7 @@ def remap(state, new_of):
                     m[k] = [new_of[i] for i in lm[k] if have(i)]
             if isinstance(lm.get("banLabel"), dict):
                 m["banLabel"] = {str(new_of[int(k)]): v for k, v in lm["banLabel"].items()
-                                 if isinstance(k, str) and k.isdigit() and int(k) in new_of}
+                                 if _is_number_key(k) and int(k) in new_of}
             # the engine's account of the run names songs by their old numbers
             m["trace"] = None
             m["stop"] = None

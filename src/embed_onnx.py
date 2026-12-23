@@ -51,7 +51,9 @@ N_FRAMES = 1 + (N_SAMPLES + 2 * (N_FFT // 2) - N_FFT) // HOP   # 1001
 # (clap_weights; absent = the release), and new songs are never fingerprinted into a library
 # made with the other kind.
 CLAP_WEIGHTS = "music_audioset_epoch_15_esc_90.14"
-REFINGERPRINT_HINT = "python tools/refingerprint.py --db <library>"
+# An installed Attune has no python and no tools folder: there the way across is the window.
+REFINGERPRINT_HINT = ("open Preferences, Library, Sound fingerprints" if getattr(sys, "frozen", False)
+                      else "python tools/refingerprint.py --db <library>")
 
 
 def model_weights(sess):
@@ -178,6 +180,40 @@ def backup_library(db_path):
     return dest if same and sound else None
 
 
+OUT_OF_REACH_ONE_IN = 10      # more than one song in this many missing: the drive is away
+
+
+def files_out_of_reach(db_path):
+    """(missing, songs, one missing path or ""): how many of the library's song files cannot
+    be found right now. Read-only."""
+    import pathlib
+    conn = sqlite3.connect(pathlib.Path(os.path.abspath(db_path)).as_uri() + "?mode=ro",
+                           uri=True, timeout=30)
+    try:
+        paths = [p for (p,) in conn.execute("SELECT path FROM tracks")]
+    finally:
+        conn.close()
+    gone = [p for p in paths if not os.path.isfile(p)]
+    return len(gone), len(paths), (gone[0] if gone else "")
+
+
+def out_of_reach_refusal(db_path):
+    """The sentence that stops a crossing before anything is cleared, or "" to go ahead.
+
+    Fingerprinting every song again clears the old fingerprints first and then reads each
+    music file. With the music drive unplugged or the network folder away, every read failed
+    and a library that had been making mixes was left with no fingerprint at all, the run
+    ending "done" (a blind reader did exactly that to a 0.1.0 library on 2026-12-23). A few
+    files that are truly gone are not a reason to refuse; most of them missing is."""
+    missing, songs, example = files_out_of_reach(db_path)
+    if not songs or missing * OUT_OF_REACH_ONE_IN <= songs:
+        return ""
+    return (f"{missing:,} of this library's {songs:,} songs are in a place that cannot be reached "
+            f"right now (for example {example}). Every song has to be read again for this, so "
+            f"nothing was cleared and nothing was changed. Plug the drive in, or reconnect the "
+            f"folder, and press the button again.")
+
+
 def clear_and_mark(db_path, weights=CLAP_WEIGHTS):
     """Clear every fingerprint row and record the new kind, in one transaction."""
     conn = sqlite3.connect(db_path, timeout=30)
@@ -213,6 +249,9 @@ def start_over(db_path, onnx_path=ONNX_PATH):
         print(f"this library already takes {weights} fingerprints; carrying on with "
               f"{st['waiting']:,} song(s) that have none", flush=True)
         return
+    stop = out_of_reach_refusal(db_path)
+    if stop:
+        sys.exit(stop)
     dest = backup_library(db_path)
     if dest is None:
         sys.exit("The copy of the library made first does not hold what the library holds, so "

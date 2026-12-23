@@ -150,7 +150,18 @@ def _status_of(err, hasvec, dim, has_clap=True):
     return ANALYZED if has_clap else PENDING
 
 
-def _why_sentences(err, hasvec, dim, has_clap):
+def _earlier_kind(con, has_fingerprints):
+    """True for a library whose fingerprints were made by Attune 0.1.0 to 0.1.2: it holds
+    fingerprints and does not say which weights made them (src/embed_onnx.py)."""
+    if not has_fingerprints:
+        return False
+    try:
+        return con.execute("SELECT 1 FROM meta WHERE key='clap_weights'").fetchone() is None
+    except sqlite3.OperationalError:          # no meta table at all: the same answer
+        return True
+
+
+def _why_sentences(err, hasvec, dim, has_clap, earlier=False):
     """The plain-English reason, or "" for a track with nothing to explain.
 
     PLAIN ENGLISH, and the stored reason VERBATIM when there is one. The analyzer writes
@@ -181,8 +192,15 @@ def _why_sentences(err, hasvec, dim, has_clap):
     # story -- repeating "and no fingerprint either" adds nothing but a second
     # line to read.
     if analysis_ok and not has_clap:
-        why.append("Analyzed, but Attune has not made its sound fingerprint yet. "
-                   "Rescan the library to finish that last step.")
+        if earlier:
+            # A library from Attune 0.1: new songs are read but cannot be fingerprinted into
+            # it, and a rescan changes nothing. The sentence used to say to rescan.
+            why.append("Analyzed, and waiting: this library's sound fingerprints are of the "
+                       "earlier kind, so new songs cannot join it yet. Preferences, Library, "
+                       "Sound fingerprints brings the library across.")
+        else:
+            why.append("Analyzed, but Attune has not made its sound fingerprint yet. "
+                       "Rescan the library to finish that last step.")
     return " ".join(why)
 
 
@@ -372,6 +390,7 @@ class LibraryIndex:
         if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clap'"
                        ).fetchone():
             clap = {p for (p,) in con.execute("SELECT path FROM clap WHERE vec IS NOT NULL")}
+        earlier = _earlier_kind(con, bool(clap))
         out = []
         for p, artist, album, title, genre, year, secs in con.execute(
                 "SELECT path, artist, album, title, genre, year, seconds FROM tracks"):
@@ -381,7 +400,7 @@ class LibraryIndex:
             # The sentences and the state both come from the shared helpers at the top
             # of this module, so this view and the main song list can never drift into
             # describing the same track two different ways.
-            why = _why_sentences(err, hasvec, dim, p in clap)
+            why = _why_sentences(err, hasvec, dim, p in clap, earlier)
             state = _status_of(err, hasvec, dim, p in clap)
             # MEMBERSHIP IS THE FACT, as this function's docstring says. Every row here
             # is one the engine left out of the pool, so a row the DB columns cannot
@@ -877,6 +896,7 @@ def register(app, ctx):
         pending = sum(1 for r in lib.failures if r.get("state") == PENDING)
         return jsonify(total=len(lib.failures), pool=lib.n, db_tracks=lib.db_tracks,
                        pending=pending, unanalyzable=len(lib.failures) - pending,
+                       earlier=any("earlier kind" in (r.get("why") or "") for r in lib.failures),
                        rows=lib.failures)
 
     def _multi(key):

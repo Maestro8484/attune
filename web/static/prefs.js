@@ -870,10 +870,12 @@ const Prefs = (() => {
       $('fpSay').textContent =
         'This library was made by an earlier version of Attune. Its sound fingerprints came ' +
         'from a listening model that turned out never to have been trained, so mixes lean ' +
-        'on tags and tempo, and new songs cannot be added to it. Fingerprinting every song ' +
-        'again with the current model fixes both.';
+        'on tags and tempo, new songs cannot be added to it, and Describe and the Earfeel ' +
+        'mixes are not offered for it. Fingerprinting every song again with the current ' +
+        'model fixes all of that.';
       $('fpCost').textContent =
-        `${n} songs, ${time} on this PC. A copy of the library is made first. ` +
+        `${n} songs, ${time} on this PC. Every song's file is read again, so the music has ` +
+        'to be where the library expects it (drive plugged in). A copy of the library is made first. ' +
         'You can stop it and carry on later. Until it finishes, mixes are made from the ' +
         'songs done so far.';
       $('btnFpRenew').textContent = mine ? '⏹ Stop' : 'Fingerprint every song again';
@@ -1010,13 +1012,17 @@ const Prefs = (() => {
     $('wizFill').style.width = '0%';
   }
 
+  // the scan's stages in plain words: a first-time user read "Embed (onnx)" (2026-12-23)
+  const STAGE_WORDS = { 'import': 'Reading tags', 'analyze': 'Listening to each song',
+    'embed': 'Making sound fingerprints', 'embed (onnx)': 'Making sound fingerprints',
+    'fingerprints': 'Making sound fingerprints', 'loudness': 'Measuring loudness' };
   function paintWizScan(st) {
     const have = !!(st.progress && st.progress[1]);
     if (have) $('wizFill').style.width = Math.round(st.progress[0] / st.progress[1] * 100) + '%';
     if (!st.running) return;
     const eta = scanEta(st);
     $('wizStageLine').textContent =
-      (st.stage ? st.stage[0].toUpperCase() + st.stage.slice(1) : 'Working') +
+      (st.stage ? (STAGE_WORDS[st.stage] || st.stage[0].toUpperCase() + st.stage.slice(1)) : 'Working') +
       (have ? ` - ${st.progress[0].toLocaleString()} of ${st.progress[1].toLocaleString()}` : '') +
       (eta ? `, about ${eta.text} left${eta.rough ? ' (rough)' : ''}` : '');
   }
