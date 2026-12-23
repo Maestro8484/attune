@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import glob
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -32,6 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 import db as dbm                                                # noqa: E402
+from test_collections_fit import APP_PY                         # noqa: E402
 import hybrid                                                   # noqa: E402
 
 CAPSULES = sorted(glob.glob(os.path.join(HERE, "fixtures", "capsules", "library-v*.sql")))
@@ -58,7 +60,8 @@ def _contents(path):
         have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "usermeta" in have:
             out["usermeta"] = con.execute(
-                "SELECT path, rating, play_count FROM usermeta ORDER BY path").fetchall()
+                "SELECT path, rating, loved, play_count, skip_count, last_played, date_added "
+                "FROM usermeta ORDER BY path").fetchall()
         row = con.execute("SELECT value FROM meta WHERE key='clap_weights'").fetchone()
         out["clap_weights"] = row[0] if row else None
         return out
@@ -115,3 +118,43 @@ def test_it_makes_a_mix(library):
     # the three songs nearest the start are from its own sound-alike group (songs 0 to 12)
     group = {p for p in eng.paths if "/A/" in p}
     assert sum(p in group for p in picks[:3]) == 3, picks[:3]
+
+
+def test_the_whole_program_opens_it_and_loses_nothing(library, tmp_path, monkeypatch):
+    """The checks above open a capsule with the scanner's and the mixer's own code. A person
+    opens it with the whole program, which also reads the stars and plays, the saved lists and
+    the fingerprint kind, and writes its own additions. Found too narrow by a cold read of
+    0.3.0 (2026-12-23): start the app on each capsule, list it, mix from it, and compare."""
+    cfg = tmp_path / "config"; cfg.mkdir()
+    env = tmp_path / "empty.env"; env.write_text("", encoding="utf-8")
+    monkeypatch.setenv("APPDATA", str(cfg)); monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg))
+    monkeypatch.setenv("ATTUNE_ENV", str(env))
+    before = _contents(library)
+    web_dir = os.path.dirname(APP_PY)
+    monkeypatch.syspath_prepend(web_dir)
+    spec = importlib.util.spec_from_file_location("attune_app_capsule", APP_PY)
+    appmod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(appmod)
+    app = appmod.create_app(library, engine_name="v2", playlist_dir=str(tmp_path))
+    app.config["TESTING"] = True
+    c = app.test_client()
+
+    stats = c.get("/api/lib/stats").get_json()
+    assert stats["songs"] == 40, stats
+    rows = c.get("/api/lib/tracks?limit=100").get_json()["rows"]
+    assert len(rows) == 40
+    stars = {r["i"]: r.get("rating") for r in rows}
+    kept = {path: rating for path, rating, *_ in before.get("usermeta", []) if rating}
+    assert sorted(v for v in stars.values() if v) == sorted(kept.values())
+    mix = c.get("/api/mix?i=0&size=10")
+    assert mix.status_code == 200, mix.get_data(as_text=True)
+    assert len(mix.get_json()["tracks"]) >= 10
+    assert c.get("/api/lib/failures").status_code == 200
+
+    after = _contents(library)
+    for table in ("tracks", "features", "clap", "clap_weights"):
+        assert after[table] == before[table], table
+    was = {r[0]: r for r in before.get("usermeta", [])}
+    now = {r[0]: r for r in after.get("usermeta", [])}
+    for path, row in was.items():
+        assert now.get(path) == row, path
