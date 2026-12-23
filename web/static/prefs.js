@@ -1640,7 +1640,10 @@ const Prefs = (() => {
     document.querySelectorAll('.modalwrap').forEach(w =>
       w.addEventListener('mousedown', e => {
         if (e.target !== w) return;
-        if (w.id === 'wizWrap') store.set('wizardSkipped', true);
+        // The Welcome box is not closed by a click beside it: one stray click during the
+        // first scan put it away for good, and Start mixing never came up (2026-12-23).
+        // Its X and Skip for now still close it.
+        if (w.id === 'wizWrap') return;
         w.hidden = true;
       }));
   }

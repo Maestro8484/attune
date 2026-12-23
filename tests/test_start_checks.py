@@ -105,3 +105,17 @@ def test_preferences_finds_the_audio_reader_attune_carries(client, tmp_path, mon
     monkeypatch.setenv("PATH", str(tmp_path))                     # a PC with no ffmpeg of its own
     found = client.get("/api/settings", environ_base=LOCAL).get_json()["settings"]["ffmpeg_found"]
     assert found == str(carried / "ffmpeg.exe")
+
+
+def test_a_click_beside_the_welcome_box_does_not_put_it_away():
+    """Found by the cold audit of 0.3.0: a click beside the Welcome box closed it for good, even
+    while its scan was running, and the Start mixing button it ends with never came up."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "web", "static", "prefs.js")
+    with open(path, encoding="utf-8") as fh:
+        js = fh.read()
+    beside = js[js.index("document.querySelectorAll('.modalwrap').forEach("):js.index("function init()")]
+    assert "if (w.id === 'wizWrap') return;" in beside
+    assert "wizardSkipped" not in beside
+    # the X and Skip for now still close it, and that is remembered
+    assert "if (b.dataset.close === 'wizWrap') store.set('wizardSkipped', true);" in js
